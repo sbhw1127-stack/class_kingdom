@@ -139,7 +139,7 @@ export interface Petition {
 }
 
 // Increment by 0.1 on each release (v1.4 -> v1.5 -> ...)
-export const APP_VERSION = 'v2.3';
+export const APP_VERSION = 'v2.4';
 
 export type AvatarSpecies = 'human' | 'duck';
 export type AvatarGender = 'female' | 'male' | 'neutral';

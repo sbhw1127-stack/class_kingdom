@@ -4,9 +4,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Moon,
   PenSquare,
   Pin,
   RefreshCw,
+  Sun,
   Trash2,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -116,14 +118,43 @@ function PushPin({ style }: { style: BulletinPinStyle }) {
   );
 }
 
-function CanaryBirdSvg() {
+function CanaryBirdSvg({ facing = 'left' }: { facing?: 'left' | 'right' | 'front' }) {
+  if (facing === 'front') {
+    return (
+      <svg width="50" height="46" viewBox="0 0 50 46" aria-hidden="true" className="drop-shadow-sm">
+        {/* Feet */}
+        <path d="M 20 38 L 19 43 M 19 43 L 15 43 M 19 43 L 22 43" stroke="#D97B16" strokeWidth="2.1" strokeLinecap="round" />
+        <path d="M 30 38 L 31 43 M 31 43 L 28 43 M 31 43 L 35 43" stroke="#D97B16" strokeWidth="2.1" strokeLinecap="round" />
+        {/* Lime-green upright tail behind */}
+        <path d="M 21 15 L 18 4 Q 25 1 32 4 L 29 15 Z" fill="#8FE32E" />
+        {/* Fluffy round yellow body */}
+        <ellipse cx="25" cy="27" rx="13.5" ry="12" fill="#FFE63B" />
+        <circle cx="25" cy="18" r="9.5" fill="#FFEC57" />
+        {/* Side wing shading */}
+        <ellipse cx="14.5" cy="28" rx="3.2" ry="6.2" fill="#F2C81B" opacity="0.6" />
+        <ellipse cx="35.5" cy="28" rx="3.2" ry="6.2" fill="#F2C81B" opacity="0.6" />
+        {/* Eyes & small beak */}
+        <circle cx="21" cy="17.5" r="1.8" fill="#2F231B" />
+        <circle cx="29" cy="17.5" r="1.8" fill="#2F231B" />
+        <circle cx="20.4" cy="16.9" r="0.6" fill="#FFFFFF" />
+        <circle cx="28.4" cy="16.9" r="0.6" fill="#FFFFFF" />
+        <polygon points="22.5,20 27.5,20 25,24" fill="#F08A24" />
+      </svg>
+    );
+  }
   return (
-    <svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true" className="drop-shadow-sm">
+    <svg
+      width="60"
+      height="44"
+      viewBox="0 0 64 44"
+      aria-hidden="true"
+      className={`drop-shadow-sm ${facing === 'right' ? '-scale-x-100' : ''}`}
+    >
       {/* Feet perched on roof */}
       <path d="M 24 37 L 23 42 M 23 42 L 19 42 M 23 42 L 26 42" stroke="#D97B16" strokeWidth="2.2" strokeLinecap="round" />
       <path d="M 31 37 L 31 42 M 31 42 L 28 42 M 31 42 L 35 42" stroke="#D97B16" strokeWidth="2.2" strokeLinecap="round" />
       {/* Lime-tipped upward tail */}
-      <path d="M 41 25 L 58 8 Q 61 6 59 11 L 46 30 Z" fill="#A6E62E" />
+      <path d="M 41 25 L 58 8 Q 61 6 59 11 L 46 30 Z" fill="#92E62E" />
       <path d="M 41 25 L 52 15 L 45 29 Z" fill="#FFE135" />
       {/* Plump sunny yellow bird body */}
       <ellipse cx="29" cy="26" rx="16.5" ry="12" fill="#FFE63B" />
@@ -139,6 +170,58 @@ function CanaryBirdSvg() {
       <circle cx="17.2" cy="18.1" r="0.65" fill="#FFFFFF" />
     </svg>
   );
+}
+
+function WhiteOwlSvg({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  const scale = size === 'sm' ? 0.88 : size === 'lg' ? 1.08 : 0.98;
+  return (
+    <svg
+      width={Math.round(54 * scale)}
+      height={Math.round(52 * scale)}
+      viewBox="0 0 54 52"
+      aria-hidden="true"
+      className="drop-shadow-[0_4px_6px_rgba(12,16,38,0.45)]"
+    >
+      {/* Tiny tucked feet */}
+      <path d="M 21 46 L 20 50 M 20 50 L 17 50 M 20 50 L 23 50" stroke="#9EA8B8" strokeWidth="2" strokeLinecap="round" />
+      <path d="M 33 46 L 34 50 M 34 50 L 31 50 M 34 50 L 37 50" stroke="#9EA8B8" strokeWidth="2" strokeLinecap="round" />
+      {/* Fluffy white snowy owl body */}
+      <ellipse cx="27" cy="33" rx="17" ry="15" fill="#DFE5F2" />
+      <ellipse cx="27" cy="31.5" rx="15" ry="13.5" fill="#F1F4FA" />
+      {/* Folded side wings */}
+      <path d="M 11 27 Q 10 38 17 44 Q 15 35 16 28 Z" fill="#C7D0E2" />
+      <path d="M 43 27 Q 44 38 37 44 Q 39 35 38 28 Z" fill="#C7D0E2" />
+      {/* Subtle downy belly feathers */}
+      <path d="M 21 35 Q 23 37 25 35 M 29 35 Q 31 37 33 35 M 25 40 Q 27 42 29 40" stroke="#BCC6DA" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      {/* Round snowy owl head */}
+      <ellipse cx="27" cy="17.5" rx="13.5" ry="11.5" fill="#EEF2FA" />
+      {/* Facial disc */}
+      <ellipse cx="22" cy="18.5" rx="5.2" ry="4.5" fill="#FFFFFF" opacity="0.9" />
+      <ellipse cx="32" cy="18.5" rx="5.2" ry="4.5" fill="#FFFFFF" opacity="0.9" />
+      {/* Gentle brow V */}
+      <path d="M 18 15 L 27 18 L 36 15" stroke="#B6C0D4" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+      {/* Big dark owl eyes */}
+      <circle cx="22.2" cy="18.6" r="2.3" fill="#20253A" />
+      <circle cx="31.8" cy="18.6" r="2.3" fill="#20253A" />
+      <circle cx="21.5" cy="17.8" r="0.8" fill="#FFFFFF" />
+      <circle cx="31.1" cy="17.8" r="0.8" fill="#FFFFFF" />
+      {/* Cute small beak */}
+      <polygon points="25.2,20.4 28.8,20.4 27,24.2" fill="#7D8799" />
+    </svg>
+  );
+}
+
+function getKstClock(): { hour: number; label: string; isNight: boolean } {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  const isNight = hour >= 19 || hour < 6;
+  return { hour, label: `${String(hour).padStart(2, '0')}:${minute}`, isNight };
 }
 
 function formatPostDate(post: BulletinPost): string {
@@ -159,6 +242,16 @@ function computeDdayLabel(ymd: string): string | null {
 
 export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTabProps) {
   const [sectionFilter, setSectionFilter] = useState<'all' | 'meal' | 'schedule' | 'notices'>('all');
+  const [kstClock, setKstClock] = useState(() => getKstClock());
+  const [timePreview, setTimePreview] = useState<'auto' | 'day' | 'night'>('auto');
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setKstClock(getKstClock()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const isNightScene = timePreview === 'auto' ? kstClock.isNight : timePreview === 'night';
+  const birdCount = Math.min(3, Math.max(2, posts.length + 1));
 
   // Meal week state (영광옥당중학교)
   const [weekMonday, setWeekMonday] = useState<Date>(() => getMondayOfWeek(new Date()));
@@ -347,62 +440,189 @@ export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTa
         </div>
       </div>
 
-      {/* Category Filter Bar */}
-      <div className="flex items-center gap-1 p-1 bg-[#EAE2C9] rounded-2xl w-full sm:w-fit overflow-x-auto">
-        {[
-          { id: 'all', label: '전체 보기' },
-          { id: 'meal', label: '급식메뉴' },
-          { id: 'schedule', label: '학사일정' },
-          { id: 'notices', label: `선생님 공지 (${posts.length})` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setSectionFilter(tab.id as 'all' | 'meal' | 'schedule' | 'notices')}
-            className={`flex-1 sm:flex-none min-h-[38px] px-3.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-              sectionFilter === tab.id ? 'bg-[#FFFDF6] text-[#286C4D] shadow-xs' : 'text-[#7D6B55]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Category Filter Bar + KST Day/Night Switch */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-1 p-1 bg-[#EAE2C9] rounded-2xl w-full sm:w-fit overflow-x-auto">
+          {[
+            { id: 'all', label: '전체 보기' },
+            { id: 'meal', label: '급식메뉴' },
+            { id: 'schedule', label: '학사일정' },
+            { id: 'notices', label: `선생님 공지 (${posts.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSectionFilter(tab.id as 'all' | 'meal' | 'schedule' | 'notices')}
+              className={`flex-1 sm:flex-none min-h-[38px] px-3.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+                sectionFilter === tab.id ? 'bg-[#FFFDF6] text-[#286C4D] shadow-xs' : 'text-[#7D6B55]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Live KST Auto / Day / Night Scene Control */}
+        <div className="flex items-center gap-1 p-1 bg-[#EAE2C9] rounded-2xl">
+          {[
+            { id: 'auto', label: `한국시간 (${kstClock.label})` },
+            { id: 'day', label: '낮' },
+            { id: 'night', label: '저녁' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setTimePreview(opt.id as 'auto' | 'day' | 'night')}
+              className={`min-h-[34px] px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                timePreview === opt.id
+                  ? opt.id === 'night' || (opt.id === 'auto' && kstClock.isNight)
+                    ? 'bg-[#2C3768] text-[#FFEFA8] shadow-xs'
+                    : 'bg-[#FFFDF6] text-[#286C4D] shadow-xs'
+                  : 'text-[#7D6B55]'
+              }`}
+            >
+              {opt.id === 'day' && <Sun className="w-3.5 h-3.5 text-[#E59E23]" />}
+              {opt.id === 'night' && <Moon className="w-3.5 h-3.5 text-[#7F8CE0]" />}
+              <span>{opt.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Animal Crossing Olive-Green Roofed Corkboard Scene (Faithful to attached reference) */}
-      <section className="relative rounded-[32px] overflow-hidden border-2 border-[#D7CAA8] shadow-md bg-gradient-to-b from-[#69B5F5] via-[#9FD4FA] to-[#CDE8FC] pt-10 sm:pt-12 px-3 sm:px-6 pb-0">
-        {/* Background Sky Clouds & Peeking Apple Tree */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-4 left-8 w-20 h-7 rounded-full bg-white/75 blur-[1px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-8 right-14 w-28 h-8 rounded-full bg-white/70 blur-[1px]"
-        />
-        {/* Peeking Green Foliage & Red Apple behind top-right roof */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-4 right-10 sm:right-20 w-24 h-24 rounded-full bg-[#4FA866] border-4 border-[#3E8E53] opacity-90"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-5 right-16 sm:right-28 w-7 h-7 rounded-full bg-[#E8524A] border-2 border-[#B8322B]"
-        />
+      {/* Animal Crossing Bulletin Board Scene: Bright Day (Yellow Birds) / Starry Night (White Owls) */}
+      <section
+        className={`relative rounded-[32px] overflow-hidden border-2 shadow-md pt-10 sm:pt-12 px-3 sm:px-6 pb-0 transition-colors duration-500 ${
+          isNightScene
+            ? 'border-[#3B4673] bg-gradient-to-b from-[#1A1F3F] via-[#2A3466] to-[#3B467B]'
+            : 'border-[#D7CAA8] bg-gradient-to-b from-[#69B5F5] via-[#9FD4FA] to-[#CDE8FC]'
+        }`}
+      >
+        {/* Sky Atmosphere: Daytime Clouds & Apple Tree vs. Nighttime Stars, Moon & Glowing Lamp */}
+        {!isNightScene ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-4 left-8 w-24 h-7 rounded-full bg-white/80 blur-[1px]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-9 right-16 w-32 h-8 rounded-full bg-white/75 blur-[1px]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-4 right-10 sm:right-20 w-24 h-24 rounded-full bg-[#4FA866] border-4 border-[#3E8E53] opacity-90"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-5 right-16 sm:right-28 w-7 h-7 rounded-full bg-[#E8524A] border-2 border-[#B8322B]"
+            />
+          </>
+        ) : (
+          <>
+            {/* Twinkling Night Stars */}
+            {[
+              { top: '14px', left: '12%', size: 4 },
+              { top: '26px', left: '28%', size: 3 },
+              { top: '18px', left: '48%', size: 5 },
+              { top: '34px', left: '66%', size: 3.5 },
+              { top: '16px', left: '82%', size: 4.5 },
+              { top: '46px', left: '90%', size: 3 },
+              { top: '42px', left: '19%', size: 3 },
+            ].map((st, idx) => (
+              <span
+                key={idx}
+                aria-hidden="true"
+                style={{ top: st.top, left: st.left, width: st.size, height: st.size }}
+                className="pointer-events-none absolute rounded-full bg-[#FFF7C2] shadow-[0_0_8px_#FFF7C2] animate-pulse"
+              />
+            ))}
+            {/* Soft Moonlit Cloud Wisps */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-6 left-10 w-32 h-8 rounded-full bg-[#53609B]/45 blur-[3px]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-4 right-12 w-12 h-12 rounded-full bg-[#FFF4C2] shadow-[0_0_24px_rgba(255,244,194,0.65)] opacity-90"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-3 right-10 w-11 h-11 rounded-full bg-[#222B56]"
+            />
+            {/* Warm Glowing Streetlamp Halo on Left */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-10 left-3 w-24 h-24 rounded-full bg-[#FFE28A]/20 blur-xl"
+            />
+          </>
+        )}
 
         {/* Bulletin Board Structure */}
         <div className="relative z-10 max-w-5xl mx-auto">
-          {/* Yellow Canary Bird Perched on Top-Left of Roof */}
+          {/* Perched Birds (Day: Yellow Canary Birds / Night: Fluffy White Snowy Owls) */}
           <div className="relative flex items-end justify-between px-4 sm:px-10 -mb-2 z-20 pointer-events-none">
-            <div className="animate-bounce [animation-duration:3.2s]">
-              <CanaryBirdSvg />
+            <div className="flex items-end gap-1.5 sm:gap-3">
+              {!isNightScene ? (
+                <>
+                  <div className="animate-bounce [animation-duration:3.2s]">
+                    <CanaryBirdSvg facing="front" />
+                  </div>
+                  {birdCount >= 2 && (
+                    <div className="animate-bounce [animation-duration:3.7s] [animation-delay:0.4s]">
+                      <CanaryBirdSvg facing="right" />
+                    </div>
+                  )}
+                  {birdCount >= 3 && (
+                    <div className="hidden sm:block animate-bounce [animation-duration:3.4s] [animation-delay:0.8s]">
+                      <CanaryBirdSvg facing="left" />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="animate-bounce [animation-duration:4.1s]">
+                    <WhiteOwlSvg size="sm" />
+                  </div>
+                  {birdCount >= 2 && (
+                    <div className="animate-bounce [animation-duration:4.6s] [animation-delay:0.5s]">
+                      <WhiteOwlSvg size="md" />
+                    </div>
+                  )}
+                  {birdCount >= 3 && (
+                    <div className="hidden sm:block animate-bounce [animation-duration:4.3s] [animation-delay:0.9s]">
+                      <WhiteOwlSvg size="lg" />
+                    </div>
+                  )}
+                </>
+              )}
             </div>
-            <span className="mb-2.5 px-3 py-1 rounded-full bg-[#FFFDF6]/95 border-2 border-[#E5D9B8] text-[11px] font-bold text-[#4A3B2C] shadow-xs">
-              {OKDANG_SCHOOL_INFO.schoolName} · {posts.length > 0 ? `공지 ${posts.length}건` : '새 소식 확인'}
+
+            <span
+              className={`mb-2.5 px-3 py-1 rounded-full border-2 text-[11px] font-bold shadow-xs inline-flex items-center gap-1.5 ${
+                isNightScene
+                  ? 'bg-[#252E54]/95 border-[#5B6AA6] text-[#F2F5FF]'
+                  : 'bg-[#FFFDF6]/95 border-[#E5D9B8] text-[#4A3B2C]'
+              }`}
+            >
+              {isNightScene ? (
+                <Moon className="w-3.5 h-3.5 text-[#FFE684]" />
+              ) : (
+                <Sun className="w-3.5 h-3.5 text-[#E59E23]" />
+              )}
+              <span>
+                {isNightScene ? '밤 부엉이' : '낮 노란새'} · KST {kstClock.label}
+              </span>
             </span>
           </div>
 
-          {/* Olive-Green Sloped Wooden Roof */}
-          <div className="relative mx-0 sm:mx-1 h-8 sm:h-10 rounded-t-[14px] bg-gradient-to-b from-[#8CA177] via-[#7A8F67] to-[#637752] border-2 border-[#4F6140] shadow-inner">
+          {/* Sloped Wooden Roof (Day: Sunlit Olive Green / Night: Moonlit Indigo-Slate) */}
+          <div
+            className={`relative mx-0 sm:mx-1 h-8 sm:h-10 rounded-t-[14px] border-2 shadow-inner transition-colors duration-500 ${
+              isNightScene
+                ? 'bg-gradient-to-b from-[#6E80B8] via-[#4D5D92] to-[#323F69] border-[#253052]'
+                : 'bg-gradient-to-b from-[#8CA177] via-[#7A8F67] to-[#637752] border-[#4F6140]'
+            }`}
+          >
             <div className="absolute inset-x-3 top-1.5 h-1 rounded-full bg-white/20" />
             {/* Metallic Silver Hinges */}
             <div className="absolute -bottom-2.5 left-1/4 w-6 h-4 rounded-xs bg-gradient-to-b from-[#ECEFF1] to-[#B6BEC4] border border-[#6E777E] shadow-xs flex flex-col justify-around px-1">
@@ -415,15 +635,24 @@ export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTa
             </div>
           </div>
 
-          {/* Olive-Green Outer Wooden Frame around Corkboard */}
-          <div className="relative mx-1 sm:mx-3 p-3 sm:p-5 bg-gradient-to-b from-[#6F845D] to-[#5E724E] border-x-2 border-b-2 border-[#4A5B3C] rounded-b-[12px] shadow-xl">
-            {/* Warm Corkboard Surface */}
+          {/* Outer Wooden Frame around Corkboard */}
+          <div
+            className={`relative mx-1 sm:mx-3 p-3 sm:p-5 border-x-2 border-b-2 rounded-b-[12px] shadow-xl transition-colors duration-500 ${
+              isNightScene
+                ? 'bg-gradient-to-b from-[#3A4A53] to-[#2B3741] border-[#202A33]'
+                : 'bg-gradient-to-b from-[#6F845D] to-[#5E724E] border-[#4A5B3C]'
+            }`}
+          >
+            {/* Corkboard Surface (Day: Warm Sunlit Cork / Night: Cozy Moonlit Cork) */}
             <div
-              className="relative rounded-[10px] p-4 sm:p-6 border-[4px] border-[#516442] shadow-[inset_0_4px_14px_rgba(74,47,20,0.35)] min-h-[360px]"
+              className={`relative rounded-[10px] p-4 sm:p-6 border-[4px] shadow-[inset_0_4px_14px_rgba(32,20,10,0.42)] min-h-[360px] transition-colors duration-500 ${
+                isNightScene ? 'border-[#25313B]' : 'border-[#516442]'
+              }`}
               style={{
-                backgroundColor: '#C99B68',
-                backgroundImage:
-                  'radial-gradient(rgba(116, 75, 34, 0.22) 1.2px, transparent 1.2px), radial-gradient(rgba(255, 232, 198, 0.22) 1px, transparent 1px)',
+                backgroundColor: isNightScene ? '#8A6D51' : '#C99B68',
+                backgroundImage: isNightScene
+                  ? 'radial-gradient(rgba(30, 24, 38, 0.28) 1.2px, transparent 1.2px), radial-gradient(rgba(235, 220, 200, 0.14) 1px, transparent 1px)'
+                  : 'radial-gradient(rgba(116, 75, 34, 0.22) 1.2px, transparent 1.2px), radial-gradient(rgba(255, 232, 198, 0.22) 1px, transparent 1px)',
                 backgroundSize: '18px 18px, 27px 27px',
                 backgroundPosition: '0 0, 9px 9px',
               }}
@@ -785,25 +1014,48 @@ export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTa
             />
           </div>
 
-          {/* Olive-Green Wooden Support Legs Standing on Terracotta Brick Ground */}
+          {/* Wooden Support Legs Standing on Plaza Brick Ground */}
           <div aria-hidden="true" className="flex items-end justify-between px-8 sm:px-14">
-            <div className="w-6 sm:w-8 h-9 sm:h-11 bg-gradient-to-r from-[#586B49] via-[#6B8059] to-[#526444] border-x-2 border-[#425236] relative">
-              <div className="absolute -bottom-1 -left-1 -right-1 h-2 rounded-xs bg-[#DCD6C8] border border-[#A69E8C]" />
+            <div
+              className={`w-6 sm:w-8 h-9 sm:h-11 border-x-2 relative transition-colors duration-500 ${
+                isNightScene
+                  ? 'bg-gradient-to-r from-[#28333D] via-[#34424E] to-[#232D36] border-[#1B232B]'
+                  : 'bg-gradient-to-r from-[#586B49] via-[#6B8059] to-[#526444] border-[#425236]'
+              }`}
+            >
+              <div
+                className={`absolute -bottom-1 -left-1 -right-1 h-2 rounded-xs border ${
+                  isNightScene ? 'bg-[#868FA3] border-[#5F687D]' : 'bg-[#DCD6C8] border-[#A69E8C]'
+                }`}
+              />
             </div>
-            <div className="w-6 sm:w-8 h-9 sm:h-11 bg-gradient-to-r from-[#586B49] via-[#6B8059] to-[#526444] border-x-2 border-[#425236] relative">
-              <div className="absolute -bottom-1 -left-1 -right-1 h-2 rounded-xs bg-[#DCD6C8] border border-[#A69E8C]" />
+            <div
+              className={`w-6 sm:w-8 h-9 sm:h-11 border-x-2 relative transition-colors duration-500 ${
+                isNightScene
+                  ? 'bg-gradient-to-r from-[#28333D] via-[#34424E] to-[#232D36] border-[#1B232B]'
+                  : 'bg-gradient-to-r from-[#586B49] via-[#6B8059] to-[#526444] border-[#425236]'
+              }`}
+            >
+              <div
+                className={`absolute -bottom-1 -left-1 -right-1 h-2 rounded-xs border ${
+                  isNightScene ? 'bg-[#868FA3] border-[#5F687D]' : 'bg-[#DCD6C8] border-[#A69E8C]'
+                }`}
+              />
             </div>
           </div>
         </div>
 
-        {/* Terracotta Plaza Brick Floor Strip */}
+        {/* Plaza Brick Floor Strip (Day: Sunlit Terracotta / Night: Moonlit Dusk Brick) */}
         <div
           aria-hidden="true"
-          className="-mx-3 sm:-mx-6 h-7 border-t-2 border-[#C78556]"
+          className={`-mx-3 sm:-mx-6 h-7 border-t-2 transition-colors duration-500 ${
+            isNightScene ? 'border-[#54404A]' : 'border-[#C78556]'
+          }`}
           style={{
-            backgroundColor: '#DA9664',
-            backgroundImage:
-              'repeating-linear-gradient(90deg, rgba(145, 76, 36, 0.25) 0 2px, transparent 2px 34px), repeating-linear-gradient(0deg, rgba(145, 76, 36, 0.22) 0 2px, transparent 2px 14px)',
+            backgroundColor: isNightScene ? '#674D52' : '#DA9664',
+            backgroundImage: isNightScene
+              ? 'repeating-linear-gradient(90deg, rgba(32, 22, 42, 0.34) 0 2px, transparent 2px 34px), repeating-linear-gradient(0deg, rgba(32, 22, 42, 0.3) 0 2px, transparent 2px 14px)'
+              : 'repeating-linear-gradient(90deg, rgba(145, 76, 36, 0.25) 0 2px, transparent 2px 34px), repeating-linear-gradient(0deg, rgba(145, 76, 36, 0.22) 0 2px, transparent 2px 14px)',
           }}
         />
       </section>
