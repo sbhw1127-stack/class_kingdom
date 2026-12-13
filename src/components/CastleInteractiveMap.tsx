@@ -14,6 +14,9 @@ import {
 import type { AvatarProfile, CastleStage, Kingdom } from '../types/kingdom';
 import { KingdomFlag } from './KingdomFlag';
 import { AvatarBadge } from './AvatarBadge';
+import { NightAtmosphereOverlay } from './NightAtmosphereOverlay';
+import { WeatherEffectsOverlay, WeatherLiveBadge } from './WeatherEffectsOverlay';
+import type { JeonnamWeather } from '../services/weatherService';
 
 export type KingdomDestinationTab = 'plaza' | 'bulletin' | 'citizens' | 'shop' | 'law' | 'quests' | 'profile';
 
@@ -33,6 +36,8 @@ interface CastleInteractiveMapProps {
   lockedStageNotice?: LockedStageNotice | null;
   onDismissLockedNotice?: () => void;
   isKingView: boolean;
+  isNightScene: boolean;
+  weather: JeonnamWeather | null;
   citizenCount: number;
   currentAvatar: AvatarProfile;
   onNavigate: (tab: KingdomDestinationTab) => void;
@@ -61,6 +66,8 @@ export function CastleInteractiveMap({
   lockedStageNotice = null,
   onDismissLockedNotice,
   isKingView,
+  isNightScene,
+  weather,
   citizenCount,
   currentAvatar,
   onNavigate,
@@ -165,31 +172,62 @@ export function CastleInteractiveMap({
   ];
 
   return (
-    <div className="relative aspect-[16/10] min-h-[290px] sm:min-h-[340px] w-full rounded-[24px] bg-[#6DB894] border-2 border-[#E5D9B8] select-none">
-      {/* Clipped Background Artwork & Contrast Scrim */}
+    <div
+      className={`relative aspect-[16/10] min-h-[290px] sm:min-h-[340px] w-full rounded-[24px] border-2 select-none transition-colors duration-500 ${
+        isNightScene ? 'bg-[#141C3D] border-[#3B4A7E]' : 'bg-[#6DB894] border-[#E5D9B8]'
+      }`}
+    >
+      {/* Clipped Background Artwork & Contrast Scrim (auto KST Day / Night) */}
       <div className="absolute inset-0 rounded-[22px] overflow-hidden">
         <img
           src={displayedStage.image}
           alt={`${displayedStage.name} 동물의 숲 스타일 인터랙티브 왕국 지도`}
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover transition-opacity duration-300"
+          className={`w-full h-full object-cover transition-[opacity,filter] duration-700 ${
+            isNightScene
+              ? 'brightness-[0.52] contrast-[1.12] saturate-[0.86] -hue-rotate-10'
+              : weather?.condition === 'rain' || weather?.condition === 'thunder'
+              ? 'brightness-[0.88] saturate-[0.88]'
+              : weather?.condition === 'cloudy' || weather?.condition === 'fog'
+              ? 'brightness-[0.94] saturate-[0.92]'
+              : ''
+          }`}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1E3124]/85 via-[#1E3124]/15 to-[#1E3124]/15" />
+        {isNightScene && <NightAtmosphereOverlay variant="kingdom" />}
+        {weather && (
+          <WeatherEffectsOverlay condition={weather.condition} isNight={isNightScene} />
+        )}
+        <div
+          className={`absolute inset-0 bg-gradient-to-t ${
+            isNightScene
+              ? 'from-[#0D1433]/88 via-transparent to-transparent'
+              : 'from-[#1E3124]/85 via-[#1E3124]/15 to-[#1E3124]/15'
+          }`}
+        />
       </div>
 
-      {/* Top Overlay: Kingdom Flag & Edit */}
-      <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2 bg-[#FFFDF6] px-3 py-1.5 rounded-2xl text-[#4A3B2C] shadow-xs border-2 border-[#E5D9B8]">
-          <KingdomFlag
-            primary={kingdom.flagPrimary}
-            secondary={kingdom.flagSecondary}
-            pattern={kingdom.flagPattern}
-            emblem={kingdom.flagEmblem}
-            className="w-7 h-5"
-          />
-          <span className="text-xs font-royal truncate max-w-[150px] sm:max-w-[190px]">
-            {kingdom.name}
-          </span>
+      {/* Top Overlay: Kingdom Flag, Live Jeonnam Weather & Edit */}
+      <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+          <div
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl shadow-xs border-2 ${
+              isNightScene
+                ? 'bg-[#1D2548]/95 text-[#EEF3FF] border-[#4D609B]'
+                : 'bg-[#FFFDF6] text-[#4A3B2C] border-[#E5D9B8]'
+            }`}
+          >
+            <KingdomFlag
+              primary={kingdom.flagPrimary}
+              secondary={kingdom.flagSecondary}
+              pattern={kingdom.flagPattern}
+              emblem={kingdom.flagEmblem}
+              className="w-7 h-5"
+            />
+            <span className="text-xs font-royal truncate max-w-[140px] sm:max-w-[180px]">
+              {kingdom.name}
+            </span>
+          </div>
+          <WeatherLiveBadge weather={weather} isNight={isNightScene} compact />
         </div>
 
         {isKingView && (
@@ -197,9 +235,13 @@ export function CastleInteractiveMap({
             type="button"
             onClick={onOpenSettings}
             aria-label="왕국 설정"
-            className="pointer-events-auto min-h-[38px] px-3 rounded-2xl bg-[#FFFDF6] text-[#4A3B2C] border-2 border-[#E5D9B8] text-xs font-bold flex items-center gap-1.5 hover:bg-[#FAF3DF] shadow-xs transition-colors whitespace-nowrap"
+            className={`pointer-events-auto min-h-[38px] px-3 rounded-2xl border-2 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap ${
+              isNightScene
+                ? 'bg-[#1D2548]/95 text-[#EEF3FF] border-[#4D609B] hover:bg-[#293463]'
+                : 'bg-[#FFFDF6] text-[#4A3B2C] border-[#E5D9B8] hover:bg-[#FAF3DF]'
+            }`}
           >
-            <Settings className="w-3.5 h-3.5 text-[#46A87C]" />
+            <Settings className={`w-3.5 h-3.5 ${isNightScene ? 'text-[#FFE28A]' : 'text-[#46A87C]'}`} />
             <span>섬 꾸미기</span>
           </button>
         )}

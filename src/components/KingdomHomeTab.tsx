@@ -5,7 +5,9 @@ import {
   Home,
   Lock,
   Minus,
+  Moon,
   Plus,
+  Sun,
   Trees,
 } from 'lucide-react';
 import {
@@ -28,6 +30,8 @@ import {
   type KingdomDestinationTab,
   type LockedStageNotice,
 } from './CastleInteractiveMap';
+import { useKstDayNight } from '../utils/kstTime';
+import { useJeonnamWeather } from '../services/weatherService';
 
 interface KingdomHomeTabProps {
   kingdom: Kingdom;
@@ -54,6 +58,8 @@ export function KingdomHomeTab({
   const [customCastleDelta, setCustomCastleDelta] = useState(15);
   const [busyAction, setBusyAction] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { kstClock, timePreview, setTimePreview, isNightScene } = useKstDayNight();
+  const weather = useJeonnamWeather();
 
   // Reset preview / lock overlay cleanly when switching between teacher & student views
   useEffect(() => {
@@ -173,6 +179,8 @@ export function KingdomHomeTab({
             lockedStageNotice={lockedStageNotice}
             onDismissLockedNotice={() => setLockedStageNum(null)}
             isKingView={isKingView}
+            isNightScene={isNightScene}
+            weather={weather}
             citizenCount={citizenCount}
             currentAvatar={currentAvatar}
             onNavigate={onNavigate}
@@ -183,20 +191,67 @@ export function KingdomHomeTab({
         {/* Castle Growth Progress Bar, 4-Stage Chapter Selector & Teacher Point Controls */}
         <div className="p-4 sm:p-6 flex flex-col gap-4">
           <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-base sm:text-lg font-royal text-[#4A3B2C]">
                   학급 공동 성 키우기
                 </span>
                 {nextStageObj && (
-                  <span className="text-xs text-[#7D6B55] ml-2">
+                  <span className="text-xs text-[#7D6B55]">
                     {nextStageObj.name}까지 {remainingToNext}pt
                   </span>
                 )}
               </div>
-              <span className="font-mono text-sm font-bold text-[#328560] tabular-nums">
-                {kingdom.castlePoints} / {kingdom.castleGoalPoints} pt ({progressPct}%)
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* KST Day / Night Toggle */}
+                <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-[#EAE2C9]">
+                  <button
+                    type="button"
+                    onClick={() => setTimePreview('auto')}
+                    className={`min-h-[28px] px-2 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-all whitespace-nowrap ${
+                      timePreview === 'auto'
+                        ? 'bg-[#FFFDF6] text-[#286C4D] shadow-xs'
+                        : 'text-[#7D6B55] hover:text-[#4A3B2C]'
+                    }`}
+                  >
+                    {kstClock.isNight ? (
+                      <Moon className="w-3 h-3 text-[#5A67A8]" />
+                    ) : (
+                      <Sun className="w-3 h-3 text-[#D99124]" />
+                    )}
+                    <span>한국시간 ({kstClock.label})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimePreview('day')}
+                    className={`min-h-[28px] px-2 rounded-lg text-[11px] font-bold inline-flex items-center gap-0.5 transition-all whitespace-nowrap ${
+                      timePreview === 'day'
+                        ? 'bg-[#FFFDF6] text-[#B87410] shadow-xs'
+                        : 'text-[#7D6B55] hover:text-[#4A3B2C]'
+                    }`}
+                  >
+                    <Sun className="w-3 h-3" />
+                    <span>낮</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimePreview('night')}
+                    className={`min-h-[28px] px-2 rounded-lg text-[11px] font-bold inline-flex items-center gap-0.5 transition-all whitespace-nowrap ${
+                      timePreview === 'night'
+                        ? 'bg-[#2B3358] text-[#F2F5FF] shadow-xs'
+                        : 'text-[#7D6B55] hover:text-[#4A3B2C]'
+                    }`}
+                  >
+                    <Moon className="w-3 h-3" />
+                    <span>저녁</span>
+                  </button>
+                </div>
+
+                <span className="font-mono text-sm font-bold text-[#328560] tabular-nums">
+                  {kingdom.castlePoints} / {kingdom.castleGoalPoints} pt ({progressPct}%)
+                </span>
+              </div>
             </div>
 
             <div className="h-3.5 w-full bg-[#EFE8D5] rounded-full overflow-hidden p-0.5">

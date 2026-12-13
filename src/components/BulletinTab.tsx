@@ -29,6 +29,9 @@ import {
   type SchoolScheduleItem,
 } from '../services/neisService';
 import { BottomSheet } from './BottomSheet';
+import { WeatherEffectsOverlay, WeatherLiveBadge } from './WeatherEffectsOverlay';
+import { useKstDayNight } from '../utils/kstTime';
+import { useJeonnamWeather } from '../services/weatherService';
 
 interface BulletinTabProps {
   kingdom: Kingdom;
@@ -211,19 +214,6 @@ function WhiteOwlSvg({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   );
 }
 
-function getKstClock(): { hour: number; label: string; isNight: boolean } {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Seoul',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(new Date());
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '12');
-  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
-  const isNight = hour >= 19 || hour < 6;
-  return { hour, label: `${String(hour).padStart(2, '0')}:${minute}`, isNight };
-}
-
 function formatPostDate(post: BulletinPost): string {
   const dt = post.createdAt?.toDate ? post.createdAt.toDate() : null;
   if (!dt) return '방금 게시됨';
@@ -242,15 +232,8 @@ function computeDdayLabel(ymd: string): string | null {
 
 export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTabProps) {
   const [sectionFilter, setSectionFilter] = useState<'all' | 'meal' | 'schedule' | 'notices'>('all');
-  const [kstClock, setKstClock] = useState(() => getKstClock());
-  const [timePreview, setTimePreview] = useState<'auto' | 'day' | 'night'>('auto');
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setKstClock(getKstClock()), 30000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const isNightScene = timePreview === 'auto' ? kstClock.isNight : timePreview === 'night';
+  const { kstClock, timePreview, setTimePreview, isNightScene } = useKstDayNight();
+  const weather = useJeonnamWeather();
   const birdCount = Math.min(3, Math.max(2, posts.length + 1));
 
   // Meal week state (영광옥당중학교)
@@ -489,11 +472,17 @@ export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTa
         </div>
       </div>
 
-      {/* Animal Crossing Bulletin Board Scene: Bright Day (Yellow Birds) / Starry Night (White Owls) */}
+      {/* Animal Crossing Bulletin Board Scene: Bright Day (Yellow Birds) / Starry Night (White Owls) + Live Jeonnam Weather */}
       <section
         className={`relative rounded-[32px] overflow-hidden border-2 shadow-md pt-10 sm:pt-12 px-3 sm:px-6 pb-0 transition-colors duration-500 ${
           isNightScene
-            ? 'border-[#3B4673] bg-gradient-to-b from-[#1A1F3F] via-[#2A3466] to-[#3B467B]'
+            ? weather?.condition === 'rain' || weather?.condition === 'thunder'
+              ? 'border-[#333F66] bg-gradient-to-b from-[#131933] via-[#212B52] to-[#313D69]'
+              : 'border-[#3B4673] bg-gradient-to-b from-[#1A1F3F] via-[#2A3466] to-[#3B467B]'
+            : weather?.condition === 'rain' || weather?.condition === 'thunder'
+            ? 'border-[#B6C2CE] bg-gradient-to-b from-[#6B849E] via-[#8EA5BD] to-[#B7C7D8]'
+            : weather?.condition === 'cloudy' || weather?.condition === 'fog'
+            ? 'border-[#C7CFD6] bg-gradient-to-b from-[#89A8C7] via-[#AEC5DC] to-[#D4E2EE]'
             : 'border-[#D7CAA8] bg-gradient-to-b from-[#69B5F5] via-[#9FD4FA] to-[#CDE8FC]'
         }`}
       >
@@ -557,10 +546,19 @@ export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTa
           </>
         )}
 
+        {/* Live Jeonnam Weather Effects over the Bulletin Board Scene */}
+        {weather && (
+          <WeatherEffectsOverlay
+            condition={weather.condition}
+            isNight={isNightScene}
+            className="z-[25]"
+          />
+        )}
+
         {/* Bulletin Board Structure */}
         <div className="relative z-10 max-w-5xl mx-auto">
           {/* Perched Birds (Day: Yellow Canary Birds / Night: Fluffy White Snowy Owls) */}
-          <div className="relative flex items-end justify-between px-4 sm:px-10 -mb-2 z-20 pointer-events-none">
+          <div className="relative flex flex-wrap items-end justify-between gap-2 px-4 sm:px-10 -mb-2 z-20 pointer-events-none">
             <div className="flex items-end gap-1.5 sm:gap-3">
               {!isNightScene ? (
                 <>
@@ -597,22 +595,25 @@ export function BulletinTab({ kingdom, posts, isKingView, onNotify }: BulletinTa
               )}
             </div>
 
-            <span
-              className={`mb-2.5 px-3 py-1 rounded-full border-2 text-[11px] font-bold shadow-xs inline-flex items-center gap-1.5 ${
-                isNightScene
-                  ? 'bg-[#252E54]/95 border-[#5B6AA6] text-[#F2F5FF]'
-                  : 'bg-[#FFFDF6]/95 border-[#E5D9B8] text-[#4A3B2C]'
-              }`}
-            >
-              {isNightScene ? (
-                <Moon className="w-3.5 h-3.5 text-[#FFE684]" />
-              ) : (
-                <Sun className="w-3.5 h-3.5 text-[#E59E23]" />
-              )}
-              <span>
-                {isNightScene ? '밤 부엉이' : '낮 노란새'} · KST {kstClock.label}
+            <div className="mb-2.5 flex flex-wrap items-center justify-end gap-1.5">
+              <WeatherLiveBadge weather={weather} isNight={isNightScene} compact />
+              <span
+                className={`px-3 py-1 rounded-full border-2 text-[11px] font-bold shadow-xs inline-flex items-center gap-1.5 ${
+                  isNightScene
+                    ? 'bg-[#252E54]/95 border-[#5B6AA6] text-[#F2F5FF]'
+                    : 'bg-[#FFFDF6]/95 border-[#E5D9B8] text-[#4A3B2C]'
+                }`}
+              >
+                {isNightScene ? (
+                  <Moon className="w-3.5 h-3.5 text-[#FFE684]" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-[#E59E23]" />
+                )}
+                <span>
+                  {isNightScene ? '밤 부엉이' : '낮 노란새'} · KST {kstClock.label}
+                </span>
               </span>
-            </span>
+            </div>
           </div>
 
           {/* Sloped Wooden Roof (Day: Sunlit Olive Green / Night: Moonlit Indigo-Slate) */}

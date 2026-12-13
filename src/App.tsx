@@ -41,13 +41,16 @@ import { KingdomFlag } from './components/KingdomFlag';
 import { AvatarBadge } from './components/AvatarBadge';
 import { BulkRewardSheet } from './components/BulkRewardSheet';
 import { KingdomHomeTab } from './components/KingdomHomeTab';
-import { PlazaTab } from './components/PlazaTab';
 import { BulletinTab } from './components/BulletinTab';
 import { CitizensTab } from './components/CitizensTab';
 import { ShopAuctionTab } from './components/ShopAuctionTab';
 import { LawParliamentTab } from './components/LawParliamentTab';
 import { QuestsChronicleTab } from './components/QuestsChronicleTab';
 import { TeacherPinModal } from './components/TeacherPinModal';
+
+const PlazaTab = lazy(() =>
+  import('./components/PlazaTab').then((m) => ({ default: m.PlazaTab }))
+);
 
 const ProfileStudioTab = lazy(() =>
   import('./components/ProfileStudioTab').then((m) => ({ default: m.ProfileStudioTab }))
@@ -646,16 +649,25 @@ function ClassKingdomApp() {
           )}
 
           {activeTab === 'plaza' && (
-            <PlazaTab
-              kingdom={kingdom}
-              citizens={citizens}
-              avatars={avatars}
-              messages={plazaMessages}
-              isKingView={isKingView}
-              isOwnerKing={isOwnerKing}
-              activeCitizen={activeCitizen}
-              onNotify={showToast}
-            />
+            <Suspense
+              fallback={
+                <div className="storybook-card rounded-[28px] py-16 text-center space-y-2">
+                  <div className="w-8 h-8 border-3 border-[#46A87C] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs font-bold text-[#7D6B55]">3D 마을 광장 불러오는 중...</p>
+                </div>
+              }
+            >
+              <PlazaTab
+                kingdom={kingdom}
+                citizens={citizens}
+                avatars={avatars}
+                messages={plazaMessages}
+                isKingView={isKingView}
+                isOwnerKing={isOwnerKing}
+                activeCitizen={activeCitizen}
+                onNotify={showToast}
+              />
+            </Suspense>
           )}
 
           {activeTab === 'bulletin' && (

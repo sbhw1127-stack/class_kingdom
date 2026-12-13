@@ -4,8 +4,10 @@ import {
   Crown,
   Home,
   MessageCircle,
+  Moon,
   Send,
   Sparkles,
+  Sun,
   Trash2,
   Trees,
   Users,
@@ -28,6 +30,11 @@ import {
 } from '../services/kingdomService';
 import { AvatarBadge } from './AvatarBadge';
 import { KingdomFlag } from './KingdomFlag';
+import { NightAtmosphereOverlay } from './NightAtmosphereOverlay';
+import { Plaza3DOverlay, type PlazaActor } from './Plaza3DOverlay';
+import { WeatherEffectsOverlay, WeatherLiveBadge } from './WeatherEffectsOverlay';
+import { useKstDayNight } from '../utils/kstTime';
+import { useJeonnamWeather } from '../services/weatherService';
 
 interface PlazaTabProps {
   kingdom: Kingdom;
@@ -40,52 +47,8 @@ interface PlazaTabProps {
   onNotify: (msg: string) => void;
 }
 
-interface PlazaActor {
-  key: string;
-  senderType: 'king' | 'citizen';
-  citizenId: string;
-  name: string;
-  subtitle: string;
-  avatar: AvatarProfile;
-  isMe: boolean;
-}
-
-interface WalkerSim {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  facing: 1 | -1;
-  walking: boolean;
-  waitMs: number;
-  phase: number;
-  speed: number;
-}
-
-interface WalkBounds {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
-
-const STAGE_WALK_BOUNDS: Record<number, WalkBounds> = {
-  1: { minX: 22, maxX: 78, minY: 57, maxY: 85 },
-  2: { minX: 16, maxX: 84, minY: 57, maxY: 91 },
-  3: { minX: 16, maxX: 73, minY: 58, maxY: 88 },
-  4: { minX: 18, maxX: 75, minY: 56, maxY: 89 },
-};
-
 const STAGE_ICONS = [Home, Trees, Castle, Crown];
 const QUICK_GREETINGS = ['안녕!', '오늘도 화이팅!', '고마워요!', '우리 반 최고!'];
-
-function randomInRange(min: number, max: number): number {
-  return min + Math.random() * (max - min);
-}
-
-function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
-}
 
 function formatMessageTime(msg: PlazaMessage): string {
   const date = msg.createdAt?.toDate ? msg.createdAt.toDate() : null;
@@ -93,130 +56,6 @@ function formatMessageTime(msg: PlazaMessage): string {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
   return `${hh}:${mm}`;
-}
-
-function PlazaWalkerSprite({
-  actor,
-  sim,
-  bubbleText,
-  onSelect,
-}: {
-  actor: PlazaActor;
-  sim: WalkerSim;
-  bubbleText: string | null;
-  onSelect: () => void;
-}) {
-  const isKing = actor.senderType === 'king';
-  const bobOffset = sim.walking ? Math.abs(Math.sin(sim.phase * 7.5)) * 4.5 : Math.sin(sim.phase * 2.1) * 1.1;
-  const tiltDeg = sim.walking ? Math.sin(sim.phase * 7.5) * 4.2 : 0;
-  const leftFootY = sim.walking ? Math.max(0, Math.sin(sim.phase * 7.5)) * 2.8 : 0;
-  const rightFootY = sim.walking ? Math.max(0, -Math.sin(sim.phase * 7.5)) * 2.8 : 0;
-
-  return (
-    <div
-      style={{
-        left: `${sim.x}%`,
-        top: `${sim.y}%`,
-        zIndex: Math.round(sim.y * 10) + (bubbleText ? 900 : actor.isMe ? 40 : 0),
-      }}
-      className="absolute -translate-x-1/2 -translate-y-full select-none pointer-events-auto"
-    >
-      {/* Live Speech Bubble */}
-      {bubbleText && (
-        <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 max-w-[170px] sm:max-w-[205px]">
-          <div className="relative rounded-2xl bg-[#FFFDF6] border-2 border-[#E5D9B8] px-2.5 py-1.5 shadow-md text-[11px] font-bold text-[#4A3B2C] leading-snug break-words text-center">
-            {bubbleText}
-            <span
-              aria-hidden="true"
-              className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-[#FFFDF6] border-r-2 border-b-2 border-[#E5D9B8]"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Clickable Character Body */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect();
-        }}
-        title={`${actor.name} (${actor.subtitle})`}
-        className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
-      >
-        {/* Ground Shadow */}
-        <span
-          aria-hidden="true"
-          className="absolute bottom-[17px] w-9 h-2.5 rounded-full bg-[#241B12]/28 blur-[1px]"
-        />
-
-        {/* Animated Mini Animal Crossing Avatar Figure */}
-        <div
-          style={{
-            transform: `translateY(${-bobOffset}px) rotate(${tiltDeg}deg)`,
-          }}
-          className="relative flex flex-col items-center transition-transform duration-75"
-        >
-          {/* Head Portrait */}
-          <div
-            style={{ transform: `scaleX(${sim.facing})` }}
-            className={`relative z-10 rounded-full ${
-              isKing
-                ? 'ring-2 ring-[#F5C542] shadow-md'
-                : actor.isMe
-                ? 'ring-2 ring-[#46A87C] shadow-md'
-                : 'ring-2 ring-[#FFFDF6] shadow-sm'
-            }`}
-          >
-            <AvatarBadge avatar={actor.avatar} size={isKing ? 42 : 36} />
-          </div>
-
-          {/* Mini Chibi Body & Walking Feet */}
-          <div className="relative -mt-2 flex flex-col items-center">
-            {isKing ? (
-              <svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true" className="overflow-visible">
-                {/* Royal Cape & Tunic */}
-                <path
-                  d="M 6 4 Q 17 0 28 4 L 30 16 Q 17 19 4 16 Z"
-                  fill={actor.avatar.outfitColor}
-                  stroke="#4A3B2C"
-                  strokeWidth="1.2"
-                />
-                <path d="M 11 4 L 17 11 L 23 4" fill="none" stroke="#F8D15B" strokeWidth="2" strokeLinecap="round" />
-                {/* Stepping Boots */}
-                <ellipse cx="12.5" cy={18 - leftFootY} rx="3.4" ry="2.4" fill="#5B3A29" />
-                <ellipse cx="21.5" cy={18 - rightFootY} rx="3.4" ry="2.4" fill="#5B3A29" />
-              </svg>
-            ) : (
-              <svg width="32" height="20" viewBox="0 0 32 20" aria-hidden="true" className="overflow-visible">
-                {/* Little Duck Wings */}
-                <ellipse cx="6.5" cy="8.5" rx="3.5" ry="4.5" fill={actor.avatar.baseColor} stroke="#4A3B2C" strokeWidth="1" />
-                <ellipse cx="25.5" cy="8.5" rx="3.5" ry="4.5" fill={actor.avatar.baseColor} stroke="#4A3B2C" strokeWidth="1" />
-                {/* Round Cozy Sweater Body */}
-                <ellipse cx="16" cy="9" rx="8.5" ry="6.8" fill={actor.avatar.outfitColor} stroke="#4A3B2C" strokeWidth="1.2" />
-                {/* Cute Orange Webbed Feet */}
-                <ellipse cx="12" cy={16.5 - leftFootY} rx="3.5" ry="2.1" fill="#FF9933" stroke="#B85A10" strokeWidth="0.9" />
-                <ellipse cx="20" cy={16.5 - rightFootY} rx="3.5" ry="2.1" fill="#FF9933" stroke="#B85A10" strokeWidth="0.9" />
-              </svg>
-            )}
-          </div>
-        </div>
-
-        {/* Nameplate */}
-        <span
-          className={`mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold leading-tight whitespace-nowrap shadow-xs border ${
-            isKing
-              ? 'bg-[#FFF5CC] border-[#E8B63E] text-[#6E4906]'
-              : actor.isMe
-              ? 'bg-[#46A87C] border-[#2E7D58] text-white'
-              : 'bg-[#FFFDF6]/95 border-[#E5D9B8] text-[#4A3B2C]'
-          }`}
-        >
-          {isKing ? `👑 ${actor.name}` : actor.name}
-        </span>
-      </button>
-    </div>
-  );
 }
 
 export function PlazaTab({
@@ -236,12 +75,12 @@ export function PlazaTab({
   const [deletingId, setDeletingId] = useState('');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [clearingAll, setClearingAll] = useState(false);
-  const [clickTarget, setClickTarget] = useState<{ x: number; y: number; id: number } | null>(null);
   const [focusedActor, setFocusedActor] = useState<PlazaActor | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const { kstClock, timePreview, setTimePreview, isNightScene } = useKstDayNight();
+  const weather = useJeonnamWeather();
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
-  const plazaRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!isKingView) {
@@ -254,9 +93,7 @@ export function PlazaTab({
     ? CASTLE_STAGES.find((s) => s.stage === previewStageNum) ?? currentStage
     : currentStage;
 
-  const walkBounds = STAGE_WALK_BOUNDS[displayedStage.stage] ?? STAGE_WALK_BOUNDS[2];
-
-  // Build list of all roaming characters: Teacher King + every Student Duck
+  // Build list of all 3D roaming characters: Teacher King + every Student Duck
   const actors = useMemo<PlazaActor[]>(() => {
     const kingAvatar = avatars.find((a) => a.id === 'king') ?? createDefaultKingAvatar(kingdom.ownerId);
     const list: PlazaActor[] = [
@@ -289,121 +126,7 @@ export function PlazaTab({
     return list;
   }, [avatars, citizens, kingdom.kingTitle, kingdom.ownerId, isKingView, activeCitizen?.id]);
 
-  // Physics / autonomous roaming state map
-  const simsRef = useRef<Record<string, WalkerSim>>({});
-  const [renderPositions, setRenderPositions] = useState<Record<string, WalkerSim>>({});
-  const boundsRef = useRef<WalkBounds>(walkBounds);
-  boundsRef.current = walkBounds;
-
-  // Keep actors initialized and clamped inside the displayed stage's plaza courtyard
-  useEffect(() => {
-    const b = boundsRef.current;
-    const nextSims: Record<string, WalkerSim> = {};
-    actors.forEach((actor, idx) => {
-      const prev = simsRef.current[actor.key];
-      if (prev) {
-        nextSims[actor.key] = {
-          ...prev,
-          x: clamp(prev.x, b.minX, b.maxX),
-          y: clamp(prev.y, b.minY, b.maxY),
-          tx: clamp(prev.tx, b.minX, b.maxX),
-          ty: clamp(prev.ty, b.minY, b.maxY),
-        };
-      } else {
-        // Spread characters neatly across the courtyard on entry
-        const cols = Math.max(3, Math.ceil(Math.sqrt(actors.length)));
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
-        const totalRows = Math.max(1, Math.ceil(actors.length / cols));
-        const x = clamp(
-          b.minX + ((col + 0.5) / cols) * (b.maxX - b.minX) + randomInRange(-4, 4),
-          b.minX,
-          b.maxX
-        );
-        const y = clamp(
-          b.minY + ((row + 0.5) / totalRows) * (b.maxY - b.minY) + randomInRange(-3, 3),
-          b.minY,
-          b.maxY
-        );
-        nextSims[actor.key] = {
-          x,
-          y,
-          tx: randomInRange(b.minX, b.maxX),
-          ty: randomInRange(b.minY, b.maxY),
-          facing: Math.random() > 0.5 ? 1 : -1,
-          walking: Math.random() > 0.35,
-          waitMs: randomInRange(400, 2600),
-          phase: Math.random() * Math.PI * 2,
-          speed: actor.senderType === 'king' ? 7.2 : randomInRange(5.8, 8.6),
-        };
-      }
-    });
-    simsRef.current = nextSims;
-    setRenderPositions({ ...nextSims });
-  }, [actors, displayedStage.stage]);
-
-  // Smooth autonomous wandering loop (~30fps UI sync for crisp, light CPU performance)
-  useEffect(() => {
-    let rafId = 0;
-    let lastTs = performance.now();
-    let accumUi = 0;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.08, (now - lastTs) / 1000);
-      lastTs = now;
-      accumUi += dt;
-      const b = boundsRef.current;
-
-      const sims = simsRef.current;
-      for (const key of Object.keys(sims)) {
-        const s = sims[key];
-        s.phase += dt;
-
-        if (s.walking) {
-          const dx = s.tx - s.x;
-          const dy = s.ty - s.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 1.0) {
-            s.x = s.tx;
-            s.y = s.ty;
-            s.walking = false;
-            s.waitMs = randomInRange(1400, 4200);
-          } else {
-            const step = s.speed * dt;
-            const ratio = Math.min(1, step / dist);
-            s.x = clamp(s.x + dx * ratio, b.minX, b.maxX);
-            s.y = clamp(s.y + dy * ratio, b.minY, b.maxY);
-            if (Math.abs(dx) > 0.15) {
-              s.facing = dx >= 0 ? 1 : -1;
-            }
-          }
-        } else {
-          s.waitMs -= dt * 1000;
-          if (s.waitMs <= 0) {
-            s.tx = randomInRange(b.minX, b.maxX);
-            s.ty = randomInRange(b.minY, b.maxY);
-            s.walking = true;
-          }
-        }
-      }
-
-      if (accumUi >= 0.033) {
-        accumUi = 0;
-        const snapshot: Record<string, WalkerSim> = {};
-        for (const k of Object.keys(sims)) {
-          snapshot[k] = { ...sims[k] };
-        }
-        setRenderPositions(snapshot);
-      }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, []);
-
-  // Periodic 1s clock so speech bubbles expire cleanly after 9 seconds
+  // Periodic 1s clock so speech bubbles expire cleanly after 9.5 seconds
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -414,7 +137,7 @@ export function PlazaTab({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length]);
 
-  // Map recent messages (< 9s old) to floating speech bubbles above the speaker's head
+  // Map recent messages (< 9.5s old) to floating speech bubbles above the 3D speaker's head
   const activeBubbles = useMemo<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     const bubbleWindowMs = 9500;
@@ -430,36 +153,6 @@ export function PlazaTab({
     }
     return map;
   }, [messages, nowMs]);
-
-  // Click anywhere on the plaza courtyard to walk your character there
-  const handlePlazaClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    setFocusedActor(null);
-    const el = plazaRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
-    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
-    const b = boundsRef.current;
-    const tx = clamp(rawX, b.minX, b.maxX);
-    const ty = clamp(rawY, b.minY, b.maxY);
-
-    const myActor = actors.find((a) => a.isMe);
-    if (myActor && simsRef.current[myActor.key]) {
-      const s = simsRef.current[myActor.key];
-      s.tx = tx;
-      s.ty = ty;
-      s.walking = true;
-      s.waitMs = 0;
-      if (Math.abs(tx - s.x) > 0.2) {
-        s.facing = tx >= s.x ? 1 : -1;
-      }
-      const id = Date.now();
-      setClickTarget({ x: tx, y: ty, id });
-      window.setTimeout(() => {
-        setClickTarget((prev) => (prev?.id === id ? null : prev));
-      }, 650);
-    }
-  };
 
   // Current speaker identity
   const canSendAsStudent = !isKingView && activeCitizen !== null;
@@ -522,109 +215,178 @@ export function PlazaTab({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-royal text-[#4A3B2C]">
-            {displayedStage.name} 광장
+            {displayedStage.name} 3D 광장
           </h2>
           <p className="text-xs text-[#7D6B55] mt-0.5">
-            모여봐요 동물의 숲 마을 광장처럼 우리 반 친구들과 국왕님이 함께 모여 이야기를 나눠요
+            나만의 3D 국왕·오리 캐릭터로 모여봐요 동물의 숲 마을 광장을 산책하며 이야기를 나눠요
           </p>
         </div>
 
-        {/* Teacher Stage Preview Switcher */}
-        {isKingView && (
-          <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#EAE2C9] self-start sm:self-auto">
-            {CASTLE_STAGES.map((st, idx) => {
-              const Icon = STAGE_ICONS[idx];
-              const isSelected = displayedStage.stage === st.stage;
-              const isCurrent = currentStage.stage === st.stage;
-              return (
-                <button
-                  key={st.stage}
-                  type="button"
-                  onClick={() => setPreviewStageNum(st.stage === currentStage.stage ? null : st.stage)}
-                  className={`min-h-[36px] px-2.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all whitespace-nowrap ${
-                    isSelected
-                      ? 'bg-[#FFFDF6] text-[#286C4D] shadow-xs'
-                      : 'text-[#7D6B55] hover:text-[#4A3B2C]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{st.name.split(' ')[1] ?? st.name}</span>
-                  {isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-[#46A87C]" />}
-                </button>
-              );
-            })}
+        {/* Right Controls: KST Day/Night Toggle + Teacher Stage Preview Switcher */}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#EAE2C9]">
+            <button
+              type="button"
+              onClick={() => setTimePreview('auto')}
+              className={`min-h-[34px] px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-all whitespace-nowrap ${
+                timePreview === 'auto'
+                  ? 'bg-[#FFFDF6] text-[#286C4D] shadow-xs'
+                  : 'text-[#7D6B55] hover:text-[#4A3B2C]'
+              }`}
+            >
+              {kstClock.isNight ? (
+                <Moon className="w-3 h-3 text-[#5A67A8]" />
+              ) : (
+                <Sun className="w-3 h-3 text-[#D99124]" />
+              )}
+              <span>한국시간 ({kstClock.label})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimePreview('day')}
+              className={`min-h-[34px] px-2 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-all whitespace-nowrap ${
+                timePreview === 'day'
+                  ? 'bg-[#FFFDF6] text-[#B87410] shadow-xs'
+                  : 'text-[#7D6B55] hover:text-[#4A3B2C]'
+              }`}
+            >
+              <Sun className="w-3 h-3" />
+              <span>낮</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimePreview('night')}
+              className={`min-h-[34px] px-2 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-all whitespace-nowrap ${
+                timePreview === 'night'
+                  ? 'bg-[#2B3358] text-[#F2F5FF] shadow-xs'
+                  : 'text-[#7D6B55] hover:text-[#4A3B2C]'
+              }`}
+            >
+              <Moon className="w-3 h-3" />
+              <span>저녁</span>
+            </button>
           </div>
-        )}
+
+          {isKingView && (
+            <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#EAE2C9]">
+              {CASTLE_STAGES.map((st, idx) => {
+                const Icon = STAGE_ICONS[idx];
+                const isSelected = displayedStage.stage === st.stage;
+                const isCurrent = currentStage.stage === st.stage;
+                return (
+                  <button
+                    key={st.stage}
+                    type="button"
+                    onClick={() => setPreviewStageNum(st.stage === currentStage.stage ? null : st.stage)}
+                    className={`min-h-[34px] px-2.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-[#FFFDF6] text-[#286C4D] shadow-xs'
+                        : 'text-[#7D6B55] hover:text-[#4A3B2C]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{st.name.split(' ')[1] ?? st.name}</span>
+                    {isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-[#46A87C]" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Main Split Workspace: Interactive Plaza Stage + Live All-Class Chat */}
+      {/* Main Split Workspace: Interactive 3D Plaza Stage + Live All-Class Chat */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Interactive Animal Crossing Resident Services Plaza */}
+        {/* Interactive Animal Crossing Resident Services 3D Plaza */}
         <section className="xl:col-span-8 storybook-card rounded-[30px] p-3 sm:p-4 space-y-3">
           <div
-            ref={plazaRef}
-            onClick={handlePlazaClick}
-            className="relative aspect-[16/10] min-h-[290px] sm:min-h-[380px] w-full rounded-[22px] overflow-hidden border-2 border-[#E5D9B8] bg-[#7CC096] cursor-pointer select-none"
+            className={`relative aspect-[16/10] min-h-[320px] sm:min-h-[420px] w-full rounded-[22px] overflow-hidden border-2 select-none transition-colors duration-500 ${
+              isNightScene
+                ? 'border-[#3B4A7E] bg-[#141C3D]'
+                : 'border-[#E5D9B8] bg-[#7CC096]'
+            }`}
           >
-            {/* Stage-Themed Animal Crossing Plaza Backdrop */}
+            {/* Stage-Themed Animal Crossing Plaza Backdrop (auto KST Day / Night + Jeonnam Weather) */}
             <img
               src={displayedStage.plazaImage}
               alt={`${displayedStage.name} 동물의 숲 마을 광장 배경`}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover pointer-events-none"
+              className={`w-full h-full object-cover pointer-events-none transition-[filter] duration-700 ${
+                isNightScene
+                  ? 'brightness-[0.52] contrast-[1.12] saturate-[0.86] -hue-rotate-10'
+                  : weather?.condition === 'rain' || weather?.condition === 'thunder'
+                  ? 'brightness-[0.88] saturate-[0.88]'
+                  : weather?.condition === 'cloudy' || weather?.condition === 'fog'
+                  ? 'brightness-[0.94] saturate-[0.92]'
+                  : ''
+              }`}
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#1E3124]/18 via-transparent to-[#1E3124]/20 pointer-events-none" />
+            {isNightScene ? (
+              <NightAtmosphereOverlay variant="plaza" />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-b from-[#1E3124]/15 via-transparent to-[#1E3124]/18 pointer-events-none" />
+            )}
 
             {/* Top Plaza Signpost Banner */}
-            <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
-              <div className="flex items-center gap-2 bg-[#FFFDF6]/95 px-3 py-1.5 rounded-2xl border-2 border-[#E5D9B8] shadow-xs">
-                <KingdomFlag
-                  primary={kingdom.flagPrimary}
-                  secondary={kingdom.flagSecondary}
-                  pattern={kingdom.flagPattern}
-                  emblem={kingdom.flagEmblem}
-                  className="w-6 h-4"
-                />
-                <span className="text-xs font-royal text-[#4A3B2C] truncate max-w-[160px] sm:max-w-[230px]">
-                  {displayedStage.stage}단계 · {displayedStage.name} 광장
-                </span>
+            <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl border-2 shadow-xs ${
+                    isNightScene
+                      ? 'bg-[#1D2548]/95 border-[#4D609B] text-[#EEF3FF]'
+                      : 'bg-[#FFFDF6]/95 border-[#E5D9B8] text-[#4A3B2C]'
+                  }`}
+                >
+                  <KingdomFlag
+                    primary={kingdom.flagPrimary}
+                    secondary={kingdom.flagSecondary}
+                    pattern={kingdom.flagPattern}
+                    emblem={kingdom.flagEmblem}
+                    className="w-6 h-4"
+                  />
+                  <span className="text-xs font-royal truncate max-w-[145px] sm:max-w-[205px]">
+                    {displayedStage.stage}단계 · {displayedStage.name} 광장
+                  </span>
+                </div>
+                <WeatherLiveBadge weather={weather} isNight={isNightScene} compact />
               </div>
 
-              <div className="flex items-center gap-1.5 bg-[#FFFDF6]/95 px-3 py-1.5 rounded-2xl border-2 border-[#E5D9B8] text-xs font-bold text-[#2F7252] shadow-xs">
-                <Users className="w-3.5 h-3.5 text-[#46A87C]" />
-                <span>{actors.length}명 산책 중</span>
+              <div
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border-2 text-xs font-bold shadow-xs ${
+                  isNightScene
+                    ? 'bg-[#1D2548]/95 border-[#4D609B] text-[#DCE8FF]'
+                    : 'bg-[#FFFDF6]/95 border-[#E5D9B8] text-[#2F7252]'
+                }`}
+              >
+                <Users className={`w-3.5 h-3.5 ${isNightScene ? 'text-[#FFE28A]' : 'text-[#46A87C]'}`} />
+                <span>3D {actors.length}명 산책 중</span>
               </div>
             </div>
 
-            {/* Click-to-Walk Ripple Marker */}
-            {clickTarget && (
-              <span
-                aria-hidden="true"
-                style={{ left: `${clickTarget.x}%`, top: `${clickTarget.y}%` }}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-8 h-4 rounded-full border-2 border-[#FFE684] bg-[#46A87C]/30 animate-ping z-10"
+            {/* Live Three.js 3D Characters Overlay + Synced Nameplates & Speech Bubbles */}
+            <Plaza3DOverlay
+              actors={actors}
+              stageNum={displayedStage.stage}
+              isNightScene={isNightScene}
+              activeBubbles={activeBubbles}
+              onSelectActor={(actor) => setFocusedActor(actor)}
+              onClearFocus={() => setFocusedActor(null)}
+            />
+
+            {/* Live Jeonnam Weather Effects (Rain / Snow / Clouds / Fog over 3D Plaza) */}
+            {weather && (
+              <WeatherEffectsOverlay
+                condition={weather.condition}
+                isNight={isNightScene}
+                className="z-[15]"
               />
             )}
-
-            {/* Roaming Teacher & Student Characters */}
-            {actors.map((actor) => {
-              const sim = renderPositions[actor.key];
-              if (!sim) return null;
-              return (
-                <PlazaWalkerSprite
-                  key={actor.key}
-                  actor={actor}
-                  sim={sim}
-                  bubbleText={activeBubbles[actor.key] ?? null}
-                  onSelect={() => setFocusedActor(actor)}
-                />
-              );
-            })}
 
             {/* Clicked Character Mini Card */}
             {focusedActor && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute bottom-3 left-3 z-[980] max-w-[260px] rounded-2xl bg-[#FFFDF6]/98 border-2 border-[#E5D9B8] px-3.5 py-2.5 shadow-lg flex items-center gap-2.5"
+                className="absolute bottom-3 left-3 z-[980] max-w-[260px] rounded-2xl bg-[#FFFDF6] border-2 border-[#E5D9B8] px-3.5 py-2.5 shadow-lg flex items-center gap-2.5"
               >
                 <AvatarBadge avatar={focusedActor.avatar} size={38} />
                 <div className="min-w-0 flex-1">
@@ -650,9 +412,9 @@ export function PlazaTab({
             )}
 
             {/* Quiet Bottom Walk Hint */}
-            <div className="absolute bottom-2.5 right-3 z-20 pointer-events-none hidden sm:flex items-center gap-1 bg-[#2E241B]/65 text-[#FFFDF6] px-2.5 py-1 rounded-xl text-[11px] font-bold">
+            <div className="absolute bottom-2.5 right-3 z-20 pointer-events-none hidden sm:flex items-center gap-1 bg-[#2E241B]/75 text-[#FFFDF6] px-2.5 py-1 rounded-xl text-[11px] font-bold">
               <Sparkles className="w-3 h-3 text-[#FFE684]" />
-              <span>광장 바닥을 클릭하면 내 캐릭터가 걸어가요</span>
+              <span>광장 바닥을 클릭하면 내 3D 캐릭터가 걸어가요</span>
             </div>
           </div>
 
@@ -673,7 +435,7 @@ export function PlazaTab({
               ))}
             </div>
             <span className="text-[11px] font-bold text-[#8A7863]">
-              말풍선은 광장 캐릭터 머리 위에도 9초간 떠요
+              말풍선은 3D 캐릭터 머리 위에도 9초간 떠요
             </span>
           </div>
         </section>
@@ -740,7 +502,7 @@ export function PlazaTab({
                 <MessageCircle className="w-8 h-8 text-[#CBBFA4]" />
                 <p className="text-xs font-bold text-[#7D6B55]">아직 광장에 대화가 없어요</p>
                 <p className="text-[11px] text-[#9A8A74]">
-                  첫 인사를 남기면 광장 위 캐릭터 머리 위에 말풍선이 떠올라요!
+                  첫 인사를 남기면 3D 캐릭터 머리 위에 말풍선이 떠올라요!
                 </p>
               </div>
             ) : (
