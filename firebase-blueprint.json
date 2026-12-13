@@ -1,0 +1,913 @@
+{
+  "entities": {
+    "Kingdom": {
+      "title": "Kingdom",
+      "description": "Core classroom kingdom configuration, flag heraldry, treasury fund, and castle growth state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "motto": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "kingTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "currencyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "flagPrimary": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "flagSecondary": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "flagPattern": {
+          "type": "string",
+          "enum": ["horizontal", "vertical", "diagonal", "nordic"]
+        },
+        "flagEmblem": {
+          "type": "string",
+          "enum": ["crown", "shield", "star", "oak", "sun", "book"]
+        },
+        "treasuryFund": {
+          "type": "number"
+        },
+        "castlePoints": {
+          "type": "number"
+        },
+        "castleGoalPoints": {
+          "type": "number"
+        },
+        "castleGoalLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "seatTaxAmount": {
+          "type": "number"
+        },
+        "lastPardonNote": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "motto",
+        "kingTitle",
+        "currencyName",
+        "inviteCode",
+        "flagPrimary",
+        "flagSecondary",
+        "flagPattern",
+        "flagEmblem",
+        "treasuryFund",
+        "castlePoints",
+        "castleGoalPoints",
+        "castleGoalLabel",
+        "seatTaxAmount",
+        "lastPardonNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KingdomInvite": {
+      "title": "KingdomInvite",
+      "description": "Lookup document mapping an uppercase invite code to a classroom kingdom.",
+      "type": "object",
+      "properties": {
+        "kingdomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kingdomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["kingdomId", "ownerId", "kingdomName", "createdAt"]
+    },
+    "KingdomMember": {
+      "title": "KingdomMember",
+      "description": "Authenticated user membership and role within a kingdom.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kingdomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["king", "citizen"]
+        },
+        "citizenId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "kingdomId", "role", "citizenId", "createdAt"]
+    },
+    "Citizen": {
+      "title": "Citizen",
+      "description": "Privacy-safe student roster entry identified strictly by nickname, office, title progress, and currency.",
+      "type": "object",
+      "properties": {
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "seatNo": {
+          "type": "number"
+        },
+        "ministry": {
+          "type": "string",
+          "enum": ["none", "prime_minister", "vice_minister", "finance", "environment", "pr", "welfare"]
+        },
+        "roleDetail": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "balance": {
+          "type": "number"
+        },
+        "lifetimeEarned": {
+          "type": "number"
+        },
+        "unpaidFines": {
+          "type": "number"
+        },
+        "warnings": {
+          "type": "number"
+        },
+        "badges": {
+          "type": "array"
+        },
+        "linkedUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nickname",
+        "seatNo",
+        "ministry",
+        "roleDetail",
+        "balance",
+        "lifetimeEarned",
+        "unpaidFines",
+        "warnings",
+        "badges",
+        "linkedUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Immutable financial transaction record for salary, bonuses, taxes, fines, shop purchases, and pardons.",
+      "type": "object",
+      "properties": {
+        "citizenId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "citizenNickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["salary", "bonus", "tax", "fine", "shop", "auction", "service", "pardon", "hidden"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["citizenId", "citizenNickname", "kind", "amount", "reason", "actorUid", "createdAt"]
+    },
+    "ShopItem": {
+      "title": "ShopItem",
+      "description": "Kingdom shop privilege coupon available for purchase with kingdom currency.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "price": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["privilege", "homework", "music", "snack", "special"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "description", "price", "stock", "category", "isActive", "createdAt", "updatedAt"]
+    },
+    "OwnedCoupon": {
+      "title": "OwnedCoupon",
+      "description": "Coupon purchased by a citizen, locked once marked used.",
+      "type": "object",
+      "properties": {
+        "citizenId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "citizenNickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "pricePaid": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "used"]
+        },
+        "buyerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "citizenId",
+        "citizenNickname",
+        "itemId",
+        "itemTitle",
+        "pricePaid",
+        "status",
+        "buyerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuctionItem": {
+      "title": "AuctionItem",
+      "description": "Monthly rare reward auction item where citizens place competitive bids.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "startPrice": {
+          "type": "number"
+        },
+        "currentBid": {
+          "type": "number"
+        },
+        "highestBidderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "highestBidderNickname": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "closed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "startPrice",
+        "currentBid",
+        "highestBidderId",
+        "highestBidderNickname",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LawArticle": {
+      "title": "LawArticle",
+      "description": "Article of the Kingdom Constitution specifying rules, fines, and service alternatives.",
+      "type": "object",
+      "properties": {
+        "articleNo": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "fineAmount": {
+          "type": "number"
+        },
+        "serviceOption": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["articleNo", "title", "content", "fineAmount", "serviceOption", "createdAt", "updatedAt"]
+    },
+    "Petition": {
+      "title": "Petition",
+      "description": "Classroom petition submitted anonymously or by nickname to the parliament/king.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "isAnonymous": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "answered"]
+        },
+        "kingReply": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorLabel",
+        "isAnonymous",
+        "title",
+        "content",
+        "status",
+        "kingReply",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KingdomQuest": {
+      "title": "KingdomQuest",
+      "description": "Cooperative, daily, expedition (dragon raid), or hidden classroom quest.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["coop", "daily", "expedition", "hidden"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "targetCount": {
+          "type": "number"
+        },
+        "currentCount": {
+          "type": "number"
+        },
+        "rewardCurrency": {
+          "type": "number"
+        },
+        "rewardCastlePoints": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "isHidden": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "description",
+        "targetCount",
+        "currentCount",
+        "rewardCurrency",
+        "rewardCastlePoints",
+        "status",
+        "isHidden",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChronicleEntry": {
+      "title": "ChronicleEntry",
+      "description": "Historical timeline chapter recording memorable classroom events and achievements.",
+      "type": "object",
+      "properties": {
+        "chapterNo": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "eventDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "tag": {
+          "type": "string",
+          "enum": ["founding", "festival", "expedition", "pardon", "milestone"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["chapterNo", "title", "summary", "eventDate", "tag", "createdAt"]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Indulgence / community service application to offset classroom fines.",
+      "type": "object",
+      "properties": {
+        "citizenId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "citizenNickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "taskLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "fineOffset": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "requesterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "citizenId",
+        "citizenNickname",
+        "taskLabel",
+        "fineOffset",
+        "status",
+        "requesterUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentDailyQuest": {
+      "title": "StudentDailyQuest",
+      "description": "Individually tracked daily quest assigned to a student in bulk by the teacher.",
+      "type": "object",
+      "properties": {
+        "batchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "citizenId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "citizenNickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "targetCount": {
+          "type": "number"
+        },
+        "currentCount": {
+          "type": "number"
+        },
+        "rewardCurrency": {
+          "type": "number"
+        },
+        "rewardCastlePoints": {
+          "type": "number"
+        },
+        "rewardPaid": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "batchId",
+        "citizenId",
+        "citizenNickname",
+        "title",
+        "description",
+        "targetCount",
+        "currentCount",
+        "rewardCurrency",
+        "rewardCastlePoints",
+        "rewardPaid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AvatarProfile": {
+      "title": "AvatarProfile",
+      "description": "3D Animal Crossing-style avatar configuration for the teacher (human royal) or a student citizen (duck).",
+      "type": "object",
+      "properties": {
+        "targetType": {
+          "type": "string",
+          "enum": ["king", "citizen"]
+        },
+        "citizenId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "species": {
+          "type": "string",
+          "enum": ["human", "duck"]
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["female", "male", "neutral"]
+        },
+        "baseColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "eyeSize": {
+          "type": "string",
+          "enum": ["small", "medium", "large"]
+        },
+        "eyeShape": {
+          "type": "string",
+          "enum": ["round", "sparkle", "happy", "sleepy", "starry", "cat", "wink"]
+        },
+        "noseShape": {
+          "type": "string",
+          "enum": ["triangle", "button", "round", "peach", "classic_flat", "chubby_round", "cute_tiny", "wide_smile"]
+        },
+        "mouthShape": {
+          "type": "string",
+          "enum": ["smile", "cat_w", "open_happy", "o_cute", "grin", "gentle", "happy_open", "w_beak", "whistle", "shy"]
+        },
+        "hairStyle": {
+          "type": "string",
+          "enum": ["none", "bob", "short_fluffy", "pigtails", "ponytail", "curly", "prince_part"]
+        },
+        "hairColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "outfitStyle": {
+          "type": "string",
+          "enum": ["royal_robe", "prince_tunic", "queen_gown", "knight_cloak", "imperial_cape", "nook_sweater", "overall_denim", "sailor_shirt", "hoodie", "ribbon_dress", "explorer_vest"]
+        },
+        "outfitColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "crownStyle": {
+          "type": "string",
+          "enum": ["none", "classic_gold", "mini_tiara", "imperial_orb", "flower_crown", "star_diadem"]
+        },
+        "accessory": {
+          "type": "string",
+          "enum": ["none", "round_glasses", "leaf_hat", "beret", "ribbon_bow", "flower_pin", "scarf", "star_shades", "backpack", "monocle"]
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "targetType",
+        "citizenId",
+        "ownerUid",
+        "species",
+        "gender",
+        "baseColor",
+        "eyeSize",
+        "eyeShape",
+        "noseShape",
+        "mouthShape",
+        "hairStyle",
+        "hairColor",
+        "outfitStyle",
+        "outfitColor",
+        "crownStyle",
+        "accessory",
+        "bio",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/kingdoms/{kingdomId}": {
+      "schema": { "$ref": "#/entities/Kingdom" },
+      "description": "Classroom kingdom root document containing heraldry, treasury, and castle growth."
+    },
+    "/kingdomInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/KingdomInvite" },
+      "description": "Invite code lookup linking citizens to their kingdom."
+    },
+    "/kingdoms/{kingdomId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/KingdomMember" },
+      "description": "Authenticated user membership records per kingdom."
+    },
+    "/kingdoms/{kingdomId}/citizens/{citizenId}": {
+      "schema": { "$ref": "#/entities/Citizen" },
+      "description": "Privacy-safe nickname student roster, ministry assignments, balances, and titles."
+    },
+    "/kingdoms/{kingdomId}/avatars/{avatarId}": {
+      "schema": { "$ref": "#/entities/AvatarProfile" },
+      "description": "Customizable 3D Animal Crossing-style avatar profiles for the teacher (human) and students (ducks)."
+    },
+    "/kingdoms/{kingdomId}/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Economic history ledger of rewards, taxes, fines, and purchases."
+    },
+    "/kingdoms/{kingdomId}/shopItems/{itemId}": {
+      "schema": { "$ref": "#/entities/ShopItem" },
+      "description": "Kingdom shop privilege coupons."
+    },
+    "/kingdoms/{kingdomId}/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/OwnedCoupon" },
+      "description": "Purchased citizen coupons."
+    },
+    "/kingdoms/{kingdomId}/auctions/{auctionId}": {
+      "schema": { "$ref": "#/entities/AuctionItem" },
+      "description": "Monthly rare reward auctions."
+    },
+    "/kingdoms/{kingdomId}/laws/{lawId}": {
+      "schema": { "$ref": "#/entities/LawArticle" },
+      "description": "Kingdom constitution articles."
+    },
+    "/kingdoms/{kingdomId}/petitions/{petitionId}": {
+      "schema": { "$ref": "#/entities/Petition" },
+      "description": "Citizen petition board."
+    },
+    "/kingdoms/{kingdomId}/quests/{questId}": {
+      "schema": { "$ref": "#/entities/KingdomQuest" },
+      "description": "Co-op, daily, expedition, and hidden quests."
+    },
+    "/kingdoms/{kingdomId}/studentDailyQuests/{assignmentId}": {
+      "schema": { "$ref": "#/entities/StudentDailyQuest" },
+      "description": "Per-student daily quest assignments with individual teacher-controlled progress."
+    },
+    "/kingdoms/{kingdomId}/chronicles/{chronicleId}": {
+      "schema": { "$ref": "#/entities/ChronicleEntry" },
+      "description": "Kingdom chronicle timeline chapters."
+    },
+    "/kingdoms/{kingdomId}/serviceRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Community service requests to offset fines."
+    }
+  }
+}

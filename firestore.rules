@@ -1,0 +1,845 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1 / Safety Net: Default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== Global Helpers ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'sbhw1127@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function kingdomExists(kingdomId) {
+      return exists(/databases/$(database)/documents/kingdoms/$(kingdomId));
+    }
+    function isKingdomOwner(kingdomId) {
+      return isVerified() && kingdomExists(kingdomId) &&
+        get(/databases/$(database)/documents/kingdoms/$(kingdomId)).data.ownerId == request.auth.uid;
+    }
+    function isKingdomKing(kingdomId) {
+      return isKingdomOwner(kingdomId) || isAdmin();
+    }
+    function isKingdomMember(kingdomId) {
+      return isVerified() && kingdomExists(kingdomId) &&
+        exists(/databases/$(database)/documents/kingdoms/$(kingdomId)/members/$(request.auth.uid));
+    }
+
+    // ==================== Entity Validation Blueprints ====================
+    function isValidKingdom(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'motto', 'kingTitle', 'currencyName', 'inviteCode',
+        'flagPrimary', 'flagSecondary', 'flagPattern', 'flagEmblem',
+        'treasuryFund', 'castlePoints', 'castleGoalPoints', 'castleGoalLabel',
+        'seatTaxAmount', 'lastPardonNote', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'motto', 'kingTitle', 'currencyName', 'inviteCode',
+        'flagPrimary', 'flagSecondary', 'flagPattern', 'flagEmblem',
+        'treasuryFund', 'castlePoints', 'castleGoalPoints', 'castleGoalLabel',
+        'seatTaxAmount', 'lastPardonNote', 'teacherPinHash', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+      data.motto is string && data.motto.size() <= 80 &&
+      data.kingTitle is string && data.kingTitle.size() >= 1 && data.kingTitle.size() <= 30 &&
+      data.currencyName is string && data.currencyName.size() >= 1 && data.currencyName.size() <= 16 &&
+      data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 12 && data.inviteCode.matches('^[A-Z0-9]+$') &&
+      data.flagPrimary is string && data.flagPrimary.size() == 7 && data.flagPrimary.matches('^#[0-9a-fA-F]{6}$') &&
+      data.flagSecondary is string && data.flagSecondary.size() == 7 && data.flagSecondary.matches('^#[0-9a-fA-F]{6}$') &&
+      data.flagPattern in ['horizontal', 'vertical', 'diagonal', 'nordic'] &&
+      data.flagEmblem in ['crown', 'shield', 'star', 'oak', 'sun', 'book'] &&
+      data.treasuryFund is number && data.treasuryFund >= 0 && data.treasuryFund <= 10000000 &&
+      data.castlePoints is number && data.castlePoints >= 0 && data.castlePoints <= 100000 &&
+      data.castleGoalPoints is number && data.castleGoalPoints >= 1 && data.castleGoalPoints <= 100000 &&
+      data.castleGoalLabel is string && data.castleGoalLabel.size() >= 1 && data.castleGoalLabel.size() <= 60 &&
+      data.seatTaxAmount is number && data.seatTaxAmount >= 0 && data.seatTaxAmount <= 10000 &&
+      data.lastPardonNote is string && data.lastPardonNote.size() <= 120 &&
+      (!('teacherPinHash' in data) || (data.teacherPinHash is string && (data.teacherPinHash == '' || data.teacherPinHash.matches('^[0-9a-f]{64}$')))) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKingdomInvite(data) {
+      return data.keys().hasAll(['kingdomId', 'ownerId', 'kingdomName', 'createdAt']) &&
+        data.keys().hasOnly(['kingdomId', 'ownerId', 'kingdomName', 'createdAt']) &&
+        isValidId(data.kingdomId) &&
+        isValidId(data.ownerId) &&
+        data.kingdomName is string && data.kingdomName.size() >= 1 && data.kingdomName.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidKingdomMember(data, memberUid, kingdomId) {
+      return data.keys().hasAll(['uid', 'kingdomId', 'role', 'citizenId', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'kingdomId', 'role', 'citizenId', 'createdAt']) &&
+        data.uid == memberUid &&
+        isValidId(data.uid) &&
+        data.kingdomId == kingdomId &&
+        isValidId(data.kingdomId) &&
+        data.role in ['king', 'citizen'] &&
+        data.citizenId is string && data.citizenId.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCitizen(data) {
+      return data.keys().hasAll([
+        'nickname', 'seatNo', 'ministry', 'roleDetail', 'balance',
+        'lifetimeEarned', 'unpaidFines', 'warnings', 'badges', 'linkedUid',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'nickname', 'seatNo', 'ministry', 'roleDetail', 'balance',
+        'lifetimeEarned', 'unpaidFines', 'warnings', 'badges', 'linkedUid',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 24 &&
+      data.seatNo is number && data.seatNo >= 1 && data.seatNo <= 60 &&
+      data.ministry in ['none', 'prime_minister', 'vice_minister', 'finance', 'environment', 'pr', 'welfare'] &&
+      data.roleDetail is string && data.roleDetail.size() <= 50 &&
+      data.balance is number && data.balance >= -100000 && data.balance <= 1000000 &&
+      data.lifetimeEarned is number && data.lifetimeEarned >= 0 && data.lifetimeEarned <= 1000000 &&
+      data.unpaidFines is number && data.unpaidFines >= 0 && data.unpaidFines <= 100000 &&
+      data.warnings is number && data.warnings >= 0 && data.warnings <= 100 &&
+      data.badges is list && data.badges.size() <= 12 &&
+      (data.badges.size() == 0 || (data.badges[0] is string && data.badges[0].size() >= 1 && data.badges[0].size() <= 24)) &&
+      data.linkedUid is string && data.linkedUid.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll([
+        'citizenId', 'citizenNickname', 'kind', 'amount', 'reason', 'actorUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'citizenId', 'citizenNickname', 'kind', 'amount', 'reason', 'actorUid', 'createdAt'
+      ]) &&
+      isValidId(data.citizenId) &&
+      data.citizenNickname is string && data.citizenNickname.size() >= 1 && data.citizenNickname.size() <= 24 &&
+      data.kind in ['salary', 'bonus', 'tax', 'fine', 'shop', 'auction', 'service', 'pardon', 'hidden'] &&
+      data.amount is number && data.amount >= -100000 && data.amount <= 100000 &&
+      data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 100 &&
+      isValidId(data.actorUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidShopItem(data) {
+      return data.keys().hasAll([
+        'title', 'description', 'price', 'stock', 'category', 'isActive', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'description', 'price', 'stock', 'category', 'isActive', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
+      data.description is string && data.description.size() <= 120 &&
+      data.price is number && data.price >= 1 && data.price <= 100000 &&
+      data.stock is number && data.stock >= 0 && data.stock <= 999 &&
+      data.category in ['privilege', 'homework', 'music', 'snack', 'special'] &&
+      data.isActive is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidOwnedCoupon(data) {
+      return data.keys().hasAll([
+        'citizenId', 'citizenNickname', 'itemId', 'itemTitle', 'pricePaid',
+        'status', 'buyerUid', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'citizenId', 'citizenNickname', 'itemId', 'itemTitle', 'pricePaid',
+        'status', 'buyerUid', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.citizenId) &&
+      data.citizenNickname is string && data.citizenNickname.size() >= 1 && data.citizenNickname.size() <= 24 &&
+      isValidId(data.itemId) &&
+      data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 40 &&
+      data.pricePaid is number && data.pricePaid >= 0 && data.pricePaid <= 100000 &&
+      data.status in ['active', 'used'] &&
+      isValidId(data.buyerUid) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAuctionItem(data) {
+      return data.keys().hasAll([
+        'title', 'description', 'startPrice', 'currentBid',
+        'highestBidderId', 'highestBidderNickname', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'description', 'startPrice', 'currentBid',
+        'highestBidderId', 'highestBidderNickname', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 50 &&
+      data.description is string && data.description.size() <= 140 &&
+      data.startPrice is number && data.startPrice >= 1 && data.startPrice <= 100000 &&
+      data.currentBid is number && data.currentBid >= 0 && data.currentBid <= 100000 &&
+      data.highestBidderId is string && data.highestBidderId.size() <= 128 &&
+      data.highestBidderNickname is string && data.highestBidderNickname.size() <= 24 &&
+      data.status in ['open', 'closed'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLawArticle(data) {
+      return data.keys().hasAll([
+        'articleNo', 'title', 'content', 'fineAmount', 'serviceOption', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'articleNo', 'title', 'content', 'fineAmount', 'serviceOption', 'createdAt', 'updatedAt'
+      ]) &&
+      data.articleNo is number && data.articleNo >= 1 && data.articleNo <= 99 &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 50 &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 240 &&
+      data.fineAmount is number && data.fineAmount >= 0 && data.fineAmount <= 10000 &&
+      data.serviceOption is string && data.serviceOption.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPetition(data) {
+      return data.keys().hasAll([
+        'authorUid', 'authorLabel', 'isAnonymous', 'title', 'content',
+        'status', 'kingReply', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'authorUid', 'authorLabel', 'isAnonymous', 'title', 'content',
+        'status', 'kingReply', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.authorUid) &&
+      data.authorLabel is string && data.authorLabel.size() >= 1 && data.authorLabel.size() <= 30 &&
+      data.isAnonymous is bool &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 400 &&
+      data.status in ['open', 'answered'] &&
+      data.kingReply is string && data.kingReply.size() <= 300 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKingdomQuest(data) {
+      return data.keys().hasAll([
+        'kind', 'title', 'description', 'targetCount', 'currentCount',
+        'rewardCurrency', 'rewardCastlePoints', 'status', 'isHidden',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'kind', 'title', 'description', 'targetCount', 'currentCount',
+        'rewardCurrency', 'rewardCastlePoints', 'status', 'isHidden',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.kind in ['coop', 'daily', 'expedition', 'hidden'] &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+      data.description is string && data.description.size() <= 160 &&
+      data.targetCount is number && data.targetCount >= 1 && data.targetCount <= 10000 &&
+      data.currentCount is number && data.currentCount >= 0 && data.currentCount <= 10000 &&
+      data.rewardCurrency is number && data.rewardCurrency >= 0 && data.rewardCurrency <= 10000 &&
+      data.rewardCastlePoints is number && data.rewardCastlePoints >= 0 && data.rewardCastlePoints <= 500 &&
+      data.status in ['active', 'completed'] &&
+      data.isHidden is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChronicleEntry(data) {
+      return data.keys().hasAll(['chapterNo', 'title', 'summary', 'eventDate', 'tag', 'createdAt']) &&
+        data.keys().hasOnly(['chapterNo', 'title', 'summary', 'eventDate', 'tag', 'createdAt']) &&
+        data.chapterNo is number && data.chapterNo >= 1 && data.chapterNo <= 999 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+        data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 20 &&
+        data.tag in ['founding', 'festival', 'expedition', 'pardon', 'milestone'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidServiceRequest(data) {
+      return data.keys().hasAll([
+        'citizenId', 'citizenNickname', 'taskLabel', 'fineOffset',
+        'status', 'requesterUid', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'citizenId', 'citizenNickname', 'taskLabel', 'fineOffset',
+        'status', 'requesterUid', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.citizenId) &&
+      data.citizenNickname is string && data.citizenNickname.size() >= 1 && data.citizenNickname.size() <= 24 &&
+      data.taskLabel is string && data.taskLabel.size() >= 1 && data.taskLabel.size() <= 60 &&
+      data.fineOffset is number && data.fineOffset >= 0 && data.fineOffset <= 10000 &&
+      data.status in ['pending', 'approved', 'rejected'] &&
+      isValidId(data.requesterUid) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPlazaMessage(data) {
+      return data.keys().hasAll([
+        'senderType', 'senderCitizenId', 'senderName', 'text', 'senderUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'senderType', 'senderCitizenId', 'senderName', 'text', 'senderUid', 'createdAt'
+      ]) &&
+      data.senderType in ['king', 'citizen'] &&
+      data.senderCitizenId is string && data.senderCitizenId.size() <= 128 &&
+      data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 32 &&
+      data.text is string && data.text.size() >= 1 && data.text.size() <= 200 &&
+      isValidId(data.senderUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidBulletinPost(data) {
+      return data.keys().hasAll([
+        'title', 'content', 'authorName', 'noteColor', 'pinStyle', 'pinned', 'authorUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'title', 'content', 'authorName', 'noteColor', 'pinStyle', 'pinned', 'authorUid', 'createdAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 50 &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 600 &&
+      data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 32 &&
+      data.noteColor in ['cream', 'mint', 'butter', 'sky', 'peach'] &&
+      data.pinStyle in ['pink_flower', 'yellow_flower', 'blue_pin', 'green_pin', 'red_pin'] &&
+      data.pinned is bool &&
+      isValidId(data.authorUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidStudentDailyQuest(data) {
+      return data.keys().hasAll([
+        'batchId', 'citizenId', 'citizenNickname', 'title', 'description',
+        'targetCount', 'currentCount', 'rewardCurrency', 'rewardCastlePoints',
+        'rewardPaid', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'batchId', 'citizenId', 'citizenNickname', 'title', 'description',
+        'targetCount', 'currentCount', 'rewardCurrency', 'rewardCastlePoints',
+        'rewardPaid', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.batchId) &&
+      isValidId(data.citizenId) &&
+      data.citizenNickname is string && data.citizenNickname.size() >= 1 && data.citizenNickname.size() <= 24 &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+      data.description is string && data.description.size() <= 160 &&
+      data.targetCount is number && data.targetCount >= 1 && data.targetCount <= 1000 &&
+      data.currentCount is number && data.currentCount >= 0 && data.currentCount <= 1000 &&
+      data.rewardCurrency is number && data.rewardCurrency >= 0 && data.rewardCurrency <= 10000 &&
+      data.rewardCastlePoints is number && data.rewardCastlePoints >= 0 && data.rewardCastlePoints <= 500 &&
+      data.rewardPaid is bool &&
+      data.status in ['active', 'completed'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAvatarProfile(data) {
+      return data.keys().hasAll([
+        'targetType', 'citizenId', 'ownerUid', 'species', 'gender', 'baseColor',
+        'eyeSize', 'eyeShape', 'noseShape', 'mouthShape', 'hairStyle', 'hairColor',
+        'outfitStyle', 'outfitColor', 'crownStyle', 'accessory', 'bio',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'targetType', 'citizenId', 'ownerUid', 'species', 'gender', 'baseColor',
+        'eyeSize', 'eyeShape', 'noseShape', 'mouthShape', 'hairStyle', 'hairColor',
+        'outfitStyle', 'outfitColor', 'crownStyle', 'accessory', 'bio',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.targetType in ['king', 'citizen'] &&
+      data.citizenId is string && data.citizenId.size() <= 128 &&
+      data.ownerUid is string && data.ownerUid.size() <= 128 &&
+      data.species in ['human', 'duck'] &&
+      data.gender in ['female', 'male', 'neutral'] &&
+      data.baseColor is string && data.baseColor.size() == 7 && data.baseColor.matches('^#[0-9a-fA-F]{6}$') &&
+      data.eyeSize in ['small', 'medium', 'large'] &&
+      data.eyeShape in ['round', 'sparkle', 'happy', 'sleepy', 'starry', 'cat', 'wink'] &&
+      data.noseShape in ['triangle', 'button', 'round', 'peach', 'classic_flat', 'chubby_round', 'cute_tiny', 'wide_smile'] &&
+      data.mouthShape in ['smile', 'cat_w', 'open_happy', 'o_cute', 'grin', 'gentle', 'happy_open', 'w_beak', 'whistle', 'shy'] &&
+      data.hairStyle in ['none', 'bob', 'short_fluffy', 'pigtails', 'ponytail', 'curly', 'prince_part'] &&
+      data.hairColor is string && data.hairColor.size() == 7 && data.hairColor.matches('^#[0-9a-fA-F]{6}$') &&
+      data.outfitStyle in [
+        'royal_robe', 'prince_tunic', 'queen_gown', 'knight_cloak', 'imperial_cape',
+        'nook_sweater', 'overall_denim', 'sailor_shirt', 'hoodie', 'ribbon_dress', 'explorer_vest'
+      ] &&
+      data.outfitColor is string && data.outfitColor.size() == 7 && data.outfitColor.matches('^#[0-9a-fA-F]{6}$') &&
+      data.crownStyle in ['none', 'classic_gold', 'mini_tiara', 'imperial_orb', 'flower_crown', 'star_diadem'] &&
+      data.accessory in ['none', 'round_glasses', 'leaf_hat', 'beret', 'ribbon_bow', 'flower_pin', 'scarf', 'star_shades', 'backpack', 'monocle'] &&
+      data.bio is string && data.bio.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // ==================== Collection Rules ====================
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    match /kingdomInvites/{inviteCode} {
+      allow get: if isVerified() && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(inviteCode) &&
+        isValidKingdomInvite(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        kingdomExists(incoming().kingdomId) &&
+        get(/databases/$(database)/documents/kingdoms/$(incoming().kingdomId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(inviteCode) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /kingdoms/{kingdomId} {
+      allow get: if isVerified() && isValidId(kingdomId) &&
+        (existing().ownerId == request.auth.uid || isKingdomMember(kingdomId) || isAdmin());
+      allow list: if isVerified() &&
+        (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(kingdomId) &&
+        isValidKingdom(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(kingdomId) &&
+        isValidKingdom(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'motto', 'kingTitle', 'currencyName', 'inviteCode',
+              'flagPrimary', 'flagSecondary', 'flagPattern', 'flagEmblem',
+              'treasuryFund', 'castlePoints', 'castleGoalPoints', 'castleGoalLabel',
+              'seatTaxAmount', 'lastPardonNote', 'teacherPinHash', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerified() && isValidId(kingdomId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+
+      // ---------- Members ----------
+      match /members/{memberUid} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(memberUid) &&
+          (request.auth.uid == memberUid || isKingdomKing(kingdomId));
+        allow list: if isVerified() && isKingdomKing(kingdomId);
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(memberUid) &&
+          isValidKingdomMember(incoming(), memberUid, kingdomId) &&
+          incoming().createdAt == request.time &&
+          kingdomExists(kingdomId) && (
+            (isKingdomKing(kingdomId) && incoming().role in ['king', 'citizen']) ||
+            (request.auth.uid == memberUid && incoming().role == 'citizen')
+          );
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(memberUid) &&
+          isValidKingdomMember(incoming(), memberUid, kingdomId) &&
+          incoming().createdAt == existing().createdAt && (
+            isAdmin() ||
+            (isKingdomOwner(kingdomId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['role', 'citizenId'])) ||
+            (request.auth.uid == memberUid &&
+              incoming().role == existing().role &&
+              existing().citizenId == '' &&
+              isValidId(incoming().citizenId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['citizenId']))
+          );
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(memberUid) &&
+          (request.auth.uid == memberUid || isKingdomKing(kingdomId));
+      }
+
+      // ---------- Citizens ----------
+      match /citizens/{citizenId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(citizenId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(citizenId) &&
+          isValidCitizen(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(citizenId) &&
+          isValidCitizen(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isKingdomOwner(kingdomId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'nickname', 'seatNo', 'ministry', 'roleDetail', 'balance',
+                'lifetimeEarned', 'unpaidFines', 'warnings', 'badges', 'linkedUid', 'updatedAt'
+              ])) ||
+            (isKingdomMember(kingdomId) &&
+              existing().linkedUid == request.auth.uid &&
+              incoming().balance < existing().balance &&
+              incoming().balance >= 0 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'updatedAt'])) ||
+            (isKingdomMember(kingdomId) &&
+              existing().linkedUid == request.auth.uid &&
+              incoming().balance < existing().balance &&
+              incoming().balance >= 0 &&
+              incoming().unpaidFines < existing().unpaidFines &&
+              incoming().unpaidFines >= 0 &&
+              (existing().balance - incoming().balance) == (existing().unpaidFines - incoming().unpaidFines) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'unpaidFines', 'updatedAt'])) ||
+            (isKingdomMember(kingdomId) &&
+              existing().linkedUid == '' &&
+              incoming().linkedUid == request.auth.uid &&
+              get(/databases/$(database)/documents/kingdoms/$(kingdomId)/members/$(request.auth.uid)).data.citizenId == '' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['linkedUid', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(citizenId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Ledger ----------
+      match /ledger/{entryId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(entryId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(entryId) &&
+          isValidLedgerEntry(incoming()) &&
+          incoming().actorUid == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            isKingdomKing(kingdomId) ||
+            (isKingdomMember(kingdomId) && incoming().kind in ['shop', 'fine'] && incoming().amount < 0)
+          );
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(entryId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Shop Items ----------
+      match /shopItems/{itemId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(itemId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(itemId) &&
+          isValidShopItem(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(itemId) &&
+          isValidShopItem(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isKingdomOwner(kingdomId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'description', 'price', 'stock', 'category', 'isActive', 'updatedAt'
+              ])) ||
+            (isKingdomMember(kingdomId) &&
+              existing().isActive == true &&
+              existing().stock > 0 &&
+              incoming().stock == existing().stock - 1 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(itemId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Owned Coupons ----------
+      match /coupons/{couponId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(couponId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(couponId) &&
+          isValidOwnedCoupon(incoming()) &&
+          incoming().buyerUid == request.auth.uid &&
+          incoming().status == 'active' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(couponId) &&
+          isValidOwnedCoupon(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().buyerUid == existing().buyerUid &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isKingdomOwner(kingdomId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            (isKingdomMember(kingdomId) &&
+              existing().status == 'active' &&
+              incoming().status == 'used' &&
+              existing().buyerUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(couponId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Auctions ----------
+      match /auctions/{auctionId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(auctionId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(auctionId) &&
+          isValidAuctionItem(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(auctionId) &&
+          isValidAuctionItem(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isKingdomOwner(kingdomId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'description', 'startPrice', 'currentBid',
+                'highestBidderId', 'highestBidderNickname', 'status', 'updatedAt'
+              ])) ||
+            (isKingdomMember(kingdomId) &&
+              existing().status == 'open' &&
+              incoming().status == 'open' &&
+              incoming().currentBid > existing().currentBid &&
+              incoming().currentBid >= existing().startPrice &&
+              incoming().highestBidderId.size() > 0 &&
+              incoming().highestBidderNickname.size() > 0 &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'currentBid', 'highestBidderId', 'highestBidderNickname', 'updatedAt'
+              ]))
+          );
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(auctionId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Constitution Laws ----------
+      match /laws/{lawId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(lawId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(lawId) &&
+          isValidLawArticle(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(lawId) &&
+          isValidLawArticle(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'articleNo', 'title', 'content', 'fineAmount', 'serviceOption', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(lawId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Petitions ----------
+      match /petitions/{petitionId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(petitionId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(petitionId) &&
+          isValidPetition(incoming()) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().status == 'open' &&
+          incoming().kingReply == '' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(petitionId) &&
+          isValidPetition(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'kingReply', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(petitionId) &&
+          (isKingdomKing(kingdomId) || existing().authorUid == request.auth.uid);
+      }
+
+      // ---------- Quests (Hidden Quest Secrecy Enforced) ----------
+      match /quests/{questId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(questId) && (
+          isKingdomKing(kingdomId) ||
+          (isKingdomMember(kingdomId) && (existing().isHidden == false || existing().status == 'completed'))
+        );
+        allow list: if isVerified() && (
+          isKingdomKing(kingdomId) ||
+          (isKingdomMember(kingdomId) && (resource.data.isHidden == false || resource.data.status == 'completed'))
+        );
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(questId) &&
+          isValidKingdomQuest(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(questId) &&
+          isValidKingdomQuest(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'kind', 'title', 'description', 'targetCount', 'currentCount',
+            'rewardCurrency', 'rewardCastlePoints', 'status', 'isHidden', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(questId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Student Daily Quests (Per-Student Individual Progress) ----------
+      match /studentDailyQuests/{assignmentId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(assignmentId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(assignmentId) &&
+          isValidStudentDailyQuest(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(assignmentId) &&
+          isValidStudentDailyQuest(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().batchId == existing().batchId &&
+          incoming().citizenId == existing().citizenId &&
+          incoming().updatedAt == request.time &&
+          isKingdomKing(kingdomId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'targetCount', 'currentCount',
+            'rewardCurrency', 'rewardCastlePoints', 'rewardPaid', 'status', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(assignmentId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Chronicles ----------
+      match /chronicles/{chronicleId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(chronicleId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(chronicleId) &&
+          isValidChronicleEntry(incoming()) &&
+          incoming().createdAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(chronicleId) &&
+          isValidChronicleEntry(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isKingdomKing(kingdomId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['chapterNo', 'title']);
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(chronicleId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Community Service Requests ----------
+      match /serviceRequests/{requestId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(requestId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(requestId) &&
+          isValidServiceRequest(incoming()) &&
+          incoming().requesterUid == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(requestId) &&
+          isValidServiceRequest(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().requesterUid == existing().requesterUid &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (isKingdomOwner(kingdomId) &&
+              existing().status == 'pending' &&
+              incoming().status in ['approved', 'rejected'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(requestId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- 3D Avatar Profiles (Teacher Human & Student Duck) ----------
+      match /avatars/{avatarId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(avatarId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(avatarId) &&
+          isValidAvatarProfile(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isKingdomKing(kingdomId) ||
+            (isKingdomMember(kingdomId) &&
+              incoming().targetType == 'citizen' &&
+              incoming().species == 'duck' &&
+              incoming().crownStyle == 'none' &&
+              isValidId(incoming().citizenId) &&
+              avatarId == 'citizen_' + incoming().citizenId &&
+              incoming().ownerUid == request.auth.uid &&
+              exists(/databases/$(database)/documents/kingdoms/$(kingdomId)/citizens/$(incoming().citizenId)) &&
+              get(/databases/$(database)/documents/kingdoms/$(kingdomId)/citizens/$(incoming().citizenId)).data.linkedUid == request.auth.uid &&
+              get(/databases/$(database)/documents/kingdoms/$(kingdomId)/members/$(request.auth.uid)).data.citizenId == incoming().citizenId)
+          );
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(avatarId) &&
+          isValidAvatarProfile(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().targetType == existing().targetType &&
+          incoming().citizenId == existing().citizenId &&
+          incoming().species == existing().species &&
+          incoming().updatedAt == request.time && (
+            isKingdomKing(kingdomId) ||
+            (isKingdomMember(kingdomId) &&
+              existing().targetType == 'citizen' &&
+              existing().species == 'duck' &&
+              incoming().crownStyle == 'none' &&
+              isValidId(existing().citizenId) &&
+              avatarId == 'citizen_' + existing().citizenId &&
+              exists(/databases/$(database)/documents/kingdoms/$(kingdomId)/citizens/$(existing().citizenId)) &&
+              get(/databases/$(database)/documents/kingdoms/$(kingdomId)/citizens/$(existing().citizenId)).data.linkedUid == request.auth.uid &&
+              get(/databases/$(database)/documents/kingdoms/$(kingdomId)/members/$(request.auth.uid)).data.citizenId == existing().citizenId &&
+              (existing().ownerUid == '' || existing().ownerUid == request.auth.uid) &&
+              incoming().ownerUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'ownerUid', 'gender', 'baseColor', 'eyeSize', 'eyeShape', 'noseShape',
+                'mouthShape', 'outfitStyle', 'outfitColor', 'accessory', 'bio', 'updatedAt'
+              ]))
+          );
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(avatarId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Plaza Real-Time Chat Messages ----------
+      match /plazaMessages/{messageId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(messageId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(messageId) &&
+          isValidPlazaMessage(incoming()) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time && (
+            isKingdomKing(kingdomId) ||
+            (isKingdomMember(kingdomId) && incoming().senderType == 'citizen')
+          );
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(messageId) &&
+          isKingdomKing(kingdomId);
+      }
+
+      // ---------- Animal Crossing Bulletin Board Posts ----------
+      match /bulletinPosts/{postId} {
+        allow get: if isVerified() && isValidId(kingdomId) && isValidId(postId) &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow list: if isVerified() &&
+          (isKingdomKing(kingdomId) || isKingdomMember(kingdomId));
+        allow create: if isVerified() && isValidId(kingdomId) && isValidId(postId) &&
+          isValidBulletinPost(incoming()) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isKingdomKing(kingdomId);
+        allow update: if isVerified() && isValidId(kingdomId) && isValidId(postId) &&
+          isValidBulletinPost(incoming()) &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          isKingdomKing(kingdomId);
+        allow delete: if isVerified() && isValidId(kingdomId) && isValidId(postId) &&
+          isKingdomKing(kingdomId);
+      }
+    }
+  }
+}

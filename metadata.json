@@ -1,0 +1,6 @@
+{
+  "name": "학급왕국",
+  "description": "입헌군주제 학급 자치·화폐 경제·상점·헌법·협동 성 키우기를 지원하는 모바일 학급왕국 운영 웹앱",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
