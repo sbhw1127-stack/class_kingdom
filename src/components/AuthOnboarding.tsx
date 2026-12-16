@@ -34,6 +34,63 @@ const EMBLEMS: Array<{ id: FlagEmblem; label: string }> = [
   { id: 'book', label: '책' },
 ];
 
+interface FriendlyAuthError {
+  title: string;
+  guide: string;
+}
+
+function formatGoogleAuthError(err: unknown): FriendlyAuthError {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const msg = err instanceof Error ? err.message : '';
+  const combined = `${code} ${msg}`;
+
+  if (combined.includes('auth/popup-closed-by-user')) {
+    return {
+      title: 'Google 로그인 창이 완료되기 전에 닫혔어요.',
+      guide:
+        '아래 버튼을 한 번만 다시 누르고, Google 계정을 선택한 뒤 팝업 창이 저절로 닫힐 때까지 기다려 주세요. 카카오톡·네이버 앱 안이라면 크롬이나 사파리로 열어 접속해 주세요.',
+    };
+  }
+  if (combined.includes('auth/cancelled-popup-request')) {
+    return {
+      title: '로그인 버튼이 여러 번 눌려 이전 창이 취소되었어요.',
+      guide: '잠시 후 아래 로그인 버튼을 천천히 한 번만 눌러 다시 시도해 주세요.',
+    };
+  }
+  if (combined.includes('auth/popup-blocked')) {
+    return {
+      title: '브라우저가 로그인 팝업 창을 막고 있어요.',
+      guide:
+        '주소창 옆의 팝업 차단을 허용으로 바꾸거나, 크롬·사파리 브라우저에서 다시 열어 로그인해 주세요.',
+    };
+  }
+  if (combined.includes('auth/network-request-failed')) {
+    return {
+      title: '인터넷 연결이 잠시 불안정해요.',
+      guide: '와이파이(Wi-Fi)나 인터넷 연결 상태를 확인한 뒤 다시 로그인 버튼을 눌러 주세요.',
+    };
+  }
+  if (combined.includes('auth/unauthorized-domain')) {
+    return {
+      title: '현재 접속 주소가 로그인 허용 목록에 아직 등록되지 않았어요.',
+      guide: '올바른 학급왕국 주소인지 확인하거나 선생님께 안내를 요청해 주세요.',
+    };
+  }
+  if (combined.includes('auth/web-storage-unsupported')) {
+    return {
+      title: '브라우저 쿠키·저장소가 꺼져 있어 로그인할 수 없어요.',
+      guide: '시크릿 모드를 끄거나 브라우저 설정에서 쿠키를 허용한 뒤 다시 시도해 주세요.',
+    };
+  }
+  return {
+    title: 'Google 로그인 중 일시적인 문제가 발생했어요.',
+    guide: '화면을 새로고침한 뒤 아래 로그인 버튼을 한 번만 다시 눌러 주세요.',
+  };
+}
+
 export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnboardingProps) {
   const [mode, setMode] = useState<'create' | 'join'>('join');
   const [teacherCreatePin, setTeacherCreatePin] = useState('');
@@ -49,14 +106,17 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
   const [inviteCode, setInviteCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loginError, setLoginError] = useState<FriendlyAuthError | null>(null);
 
   const handleLogin = async () => {
+    if (busy) return;
     setError('');
+    setLoginError(null);
     setBusy(true);
     try {
       await onGoogleLogin();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '로그인에 실패했습니다.');
+      setLoginError(formatGoogleAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -161,10 +221,18 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
               </div>
             </div>
 
-            {error && (
-              <p className="text-xs text-[#B53D47] bg-[#FFF2F2] border border-[#F3C9C9] rounded-2xl px-3.5 py-2.5 mb-4">
-                {error}
-              </p>
+            {loginError && (
+              <div
+                role="alert"
+                className="bg-[#FFF4F2] border-2 border-[#F3C9C9] rounded-2xl px-4 py-3 mb-4 space-y-1"
+              >
+                <p className="text-xs font-bold text-[#B53D47] leading-snug">
+                  {loginError.title}
+                </p>
+                <p className="text-[11px] text-[#7D4347] leading-relaxed">
+                  {loginError.guide}
+                </p>
+              </div>
             )}
 
             <button
