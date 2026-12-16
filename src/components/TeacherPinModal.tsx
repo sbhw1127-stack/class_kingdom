@@ -5,8 +5,10 @@ import { verifyTeacherPin } from '../utils/teacherPin';
 interface TeacherPinModalProps {
   open: boolean;
   expectedPinHash?: string;
+  title?: string;
+  subtitle?: string;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (verifiedPin: string) => void;
 }
 
 const MAX_ATTEMPTS = 5;
@@ -15,6 +17,8 @@ const COOLDOWN_SECONDS = 10;
 export function TeacherPinModal({
   open,
   expectedPinHash,
+  title = '교사 화면 잠금 해제',
+  subtitle = '교사 전용 4자리 비밀번호를 입력하세요',
   onClose,
   onSuccess,
 }: TeacherPinModalProps) {
@@ -51,7 +55,7 @@ export function TeacherPinModal({
           setDigits('');
           setError('');
           setFailedCount(0);
-          onSuccess();
+          onSuccess(candidate);
         } else {
           const nextFailed = failedCount + 1;
           setFailedCount(nextFailed);
@@ -130,8 +134,8 @@ export function TeacherPinModal({
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-royal text-[#4A3B2C] leading-tight">교사 화면 잠금 해제</h3>
-              <p className="text-[11px] text-[#7D6B55]">교사 전용 4자리 비밀번호를 입력하세요</p>
+              <h3 className="text-lg font-royal text-[#4A3B2C] leading-tight">{title}</h3>
+              <p className="text-[11px] text-[#7D6B55]">{subtitle}</p>
             </div>
           </div>
           <button

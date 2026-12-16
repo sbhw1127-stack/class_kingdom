@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
-import { Crown, KeyRound, LogIn, ShieldCheck, Sparkles } from 'lucide-react';
+import { Crown, KeyRound, Lock, LogIn, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   CASTLE_STAGES,
   FLAG_COLOR_PRESETS,
@@ -10,6 +10,7 @@ import {
 } from '../types/kingdom';
 import { createKingdom, joinKingdomByCode } from '../services/kingdomService';
 import { KingdomFlag } from './KingdomFlag';
+import { TeacherPinModal } from './TeacherPinModal';
 
 interface AuthOnboardingProps {
   user: User | null;
@@ -34,7 +35,9 @@ const EMBLEMS: Array<{ id: FlagEmblem; label: string }> = [
 ];
 
 export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnboardingProps) {
-  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [mode, setMode] = useState<'create' | 'join'>('join');
+  const [teacherCreatePin, setTeacherCreatePin] = useState('');
+  const [pinModalOpen, setPinModalOpen] = useState(false);
   const [name, setName] = useState('해오름 숲속왕국');
   const [motto, setMotto] = useState('함께 짓고 함께 빛나는 우리 반 섬');
   const [currencyName, setCurrencyName] = useState('벨');
@@ -62,6 +65,11 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!teacherCreatePin) {
+      setPinModalOpen(true);
+      setError('새 왕국을 건국하려면 교사 비밀번호 인증이 필요합니다.');
+      return;
+    }
     if (!name.trim()) {
       setError('왕국 이름을 입력해 주세요.');
       return;
@@ -77,6 +85,7 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
         flagPattern,
         flagEmblem,
         seedStarterData,
+        teacherPin: teacherCreatePin,
       });
       onKingdomReady(k, 'king');
     } catch (err) {
@@ -181,20 +190,8 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
           <p className="text-sm text-[#7D6B55] mt-0.5">새 숲속 학급왕국을 세우거나 초대 코드로 입장해요.</p>
         </div>
 
-        {/* Mode Segmented Control */}
+        {/* Mode Segmented Control (Default: Student Invite Join; Teacher Creation PIN-locked) */}
         <div className="grid grid-cols-2 gap-1 p-1 bg-[#EAE2C9] rounded-2xl mb-5">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('create');
-              setError('');
-            }}
-            className={`min-h-[44px] px-3 py-2 text-sm font-bold rounded-xl transition-colors whitespace-nowrap ${
-              mode === 'create' ? 'bg-[#FFFDF6] text-[#328560] shadow-xs' : 'text-[#7D6B55]'
-            }`}
-          >
-            교사 · 새 왕국 건국
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -207,6 +204,23 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
           >
             학생 · 초대 코드 참여
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError('');
+              if (teacherCreatePin) {
+                setMode('create');
+              } else {
+                setPinModalOpen(true);
+              }
+            }}
+            className={`min-h-[44px] px-3 py-2 text-sm font-bold rounded-xl transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+              mode === 'create' ? 'bg-[#FFFDF6] text-[#328560] shadow-xs' : 'text-[#7D6B55]'
+            }`}
+          >
+            <Lock className={`w-3.5 h-3.5 ${teacherCreatePin ? 'text-[#46A87C]' : 'text-[#C68B24]'}`} />
+            <span>교사 · 새 왕국 건국</span>
+          </button>
         </div>
 
         {error && (
@@ -215,8 +229,24 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
           </div>
         )}
 
-        {mode === 'create' ? (
+        {mode === 'create' && teacherCreatePin ? (
           <form onSubmit={handleCreate} className="storybook-card rounded-[28px] p-5 sm:p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#EEF9F1] border border-[#CBEAD6] text-xs font-bold text-[#286C4D]">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#46A87C]" />
+                <span>교사 비밀번호 인증 완료</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTeacherCreatePin('');
+                  setMode('join');
+                }}
+                className="text-[11px] text-[#5C7A68] hover:text-[#286C4D] underline"
+              >
+                잠그기
+              </button>
+            </div>
             {/* Live Flag Preview */}
             <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#EEF9F1] border border-[#CBEAD6]">
               <KingdomFlag
@@ -396,6 +426,20 @@ export function AuthOnboarding({ user, onGoogleLogin, onKingdomReady }: AuthOnbo
           </form>
         )}
       </div>
+
+      {/* Teacher PIN Gate for Kingdom Founding */}
+      <TeacherPinModal
+        open={pinModalOpen}
+        title="교사 왕국 건국 인증"
+        subtitle="교사 비밀번호 4자리를 입력해야 새 왕국을 만들 수 있어요"
+        onClose={() => setPinModalOpen(false)}
+        onSuccess={(verifiedPin) => {
+          setTeacherCreatePin(verifiedPin);
+          setPinModalOpen(false);
+          setMode('create');
+          setError('');
+        }}
+      />
     </div>
   );
 }

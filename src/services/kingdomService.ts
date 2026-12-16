@@ -33,6 +33,7 @@ import {
   generateSafeId,
   getNobleRank,
 } from '../types/kingdom';
+import { verifyTeacherPin } from '../utils/teacherPin';
 
 export interface CreateKingdomInput {
   name: string;
@@ -43,6 +44,7 @@ export interface CreateKingdomInput {
   flagPattern: FlagPattern;
   flagEmblem: FlagEmblem;
   seedStarterData: boolean;
+  teacherPin: string;
 }
 
 export async function findUserKingdom(uid: string): Promise<{ kingdom: Kingdom; role: 'king' | 'citizen'; citizenId: string } | null> {
@@ -89,6 +91,11 @@ export async function findUserKingdom(uid: string): Promise<{ kingdom: Kingdom; 
 export async function createKingdom(input: CreateKingdomInput): Promise<Kingdom> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('로그인이 필요합니다.');
+
+  const pinVerified = await verifyTeacherPin(input.teacherPin);
+  if (!pinVerified) {
+    throw new Error('교사 비밀번호가 올바르지 않아 왕국을 건국할 수 없습니다.');
+  }
 
   const kingdomId = generateSafeId('kdm');
   const inviteCode = generateInviteCode();
